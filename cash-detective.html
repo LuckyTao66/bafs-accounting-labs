@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Back Office: Cash Detective</title>
+<meta name="claude:search" content="An immersive workplace game for HKDSE BAFS control systems. As the accounting assistant at a small stationery shop, the student ticks off the cash book against a bank statement, sorts the differences while a gap meter closes, and prepares a bank reconciliation statement. In the afternoon they name eight errors, post corrections until a suspense account clears, and correct the net profit. Office-inbox look, three endings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE an office workstation on month-end day: quiet, real, a little tense
+   IDEA the back-office computer at Lumen Stationery: inbox on the left, task windows in the middle, the scale on the desk
+   PICTURE the live balance scale with its running calculation, and the accounting cycle strip showing where the job sits
+   COLOUR ledger green chrome, white paper windows, red ink and red backgrounds for wrong, brass for the scale
+   TYPE Public Sans for the system, Source Serif 4 for ledgers, emails and memos
+   LAYOUT laptop: top bar, inbox column, work window with desk panel; phone: top bar, inbox strip, work window stacked */
+:root{color-scheme:light dark;--bg:light-dark(#e9efeb,#0c1612);--paper:light-dark(#ffffff,#15231c);--ink:light-dark(#14251d,#e8f1ec);--mute:light-dark(#5a6e63,#9fb5a9);--green:light-dark(#1d5c45,#5fb48f);--deep:#123d2e;--rule:light-dark(#d5e3da,#284236);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fde3e1,#4a1714);--okbg:light-dark(#dff3e6,#143a24);--ok:light-dark(#1b7a40,#74d39a);--brass:light-dark(#a8761c,#e0b04f);--soft:light-dark(#eef5f0,#1b2e25);--note:light-dark(#fff6da,#30280e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid var(--green);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--green);color:light-dark(#fff,#0c1612)}
+button.sel{background:var(--green);color:light-dark(#fff,#0c1612)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input.num,select{font:16px "Public Sans";padding:8px 10px;border-radius:8px;border:1px solid var(--mute);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input.num{text-align:right}
+.ok{border-color:var(--ok)!important;background:var(--okbg)!important}
+.bad{border-color:var(--red)!important;background:var(--redbg)!important}
+/* login */
+#login{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 70% 20%,#2a6b52,#0d2d22 70%);display:grid;place-items:center;padding:16px;overflow:auto}
+.badge{background:#fff;color:#14251d;border-radius:18px;width:min(400px,100%);box-shadow:0 30px 60px #0007;overflow:hidden}
+.badge .strap{height:22px;background:repeating-linear-gradient(90deg,#1d5c45 0 14px,#2b7a5c 14px 28px)}
+.badge .in{padding:22px}
+.badge h1{margin:0;font-size:30px;line-height:1.05;letter-spacing:-.02em}
+.badge .photo{width:84px;height:84px;border-radius:12px;background:#dfe9e3;display:grid;place-items:center;font:800 34px "Public Sans";color:#1d5c45;float:right;margin-left:12px}
+.badge label{display:block;font-weight:600;margin:12px 0 4px}
+.badge input{width:100%;font:16px "Public Sans";padding:10px;border-radius:8px;border:1px solid #8aa;min-height:44px;background:#fff;color:#14251d}
+.badge p{margin:6px 0;color:#4b5f55}
+/* shell */
+.bar{height:56px;background:var(--deep);color:#eaf6ef;display:flex;align-items:center;gap:14px;padding:0 max(2vw,12px);position:sticky;top:0;z-index:8}
+.logo{font-weight:800;white-space:nowrap}.logo span{color:#e6bf62}
+.clock{margin-left:auto;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar button{min-height:38px;padding:4px 12px;border-color:#9cc9b2;background:transparent;color:#fff}
+.who{white-space:nowrap;font-size:14px;color:#cfe5d8;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.who{display:none}.logo{font-size:14px}.bar{gap:8px}.clock{font-size:13px}.bar button{padding:4px 8px;font-size:13px}}
+@media(max-width:420px){.logo span{display:none}}
+.shell{display:grid;grid-template-columns:minmax(0,310px) minmax(0,1fr);gap:14px;padding:14px max(2vw,12px);max-width:1440px;margin:0 auto}
+@media(max-width:960px){.shell{grid-template-columns:minmax(0,1fr)}}
+.win{background:var(--paper);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.win>.tt{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--rule);font-weight:600;font-size:14px}
+.dots{display:flex;gap:5px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--rule)}
+.win>.bd{padding:14px}
+/* inbox */
+.inbox{align-self:start;position:sticky;top:70px}
+@media(max-width:960px){.inbox{position:static}}
+.inbox .bd{padding:0;max-height:calc(100vh - 120px);overflow:auto}
+@media(max-width:960px){.inbox .bd{max-height:30vh}}
+.msg{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:12px;border-bottom:1px solid var(--rule)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.msg .h{font-size:13px;color:var(--mute)}.msg .h b{color:var(--ink)}
+.msg p{margin:2px 0 6px}
+.msg button{min-height:36px;padding:4px 10px;font-size:14px}
+.msg.new{background:var(--note)}
+.typing{padding:10px 12px;color:var(--mute);font-size:14px}
+/* cycle and tasks */
+.cycle{display:flex;gap:4px;margin:0 0 12px;overflow-x:auto;padding-bottom:2px}
+.st{flex:1 0 118px;padding:7px 10px 7px 18px;background:var(--paper);border:1px solid var(--rule);font-size:13px;line-height:1.25;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%)}
+.st:first-child{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.st b{display:block;font-size:14px}
+.st.done{background:var(--soft);color:var(--mute)}
+.st.now{background:var(--green);color:#fff}
+.st.later{opacity:.7}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.tasks button{text-align:left;line-height:1.2;font-size:14px;padding:8px 10px}
+.tasks button small{display:block;font-weight:400;color:var(--mute);margin-top:2px}
+.tasks button[aria-current=true]{background:var(--brass);border-color:var(--brass);color:#1c1405}
+.tasks button[aria-current=true] small{color:#3b2a08}
+.tasks button.fin{border-color:var(--ok)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:14px;align-items:start}
+.work.nodesk{grid-template-columns:minmax(0,1fr)}
+.work.nodesk .desk{display:none}
+@media(max-width:1180px){.work{grid-template-columns:minmax(0,1fr)}.desk{order:-1}}
+.pane{display:none}.pane.on{display:block}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+.brief{margin:0 0 12px;max-width:72ch}
+.scroll{overflow-x:auto}
+.card{border:1px solid var(--rule);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--paper)}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px;align-items:end}
+.lbl{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 auto}
+.fb{border-radius:10px;margin-top:10px;font-weight:600}
+.fb.ok,.fb.bad{padding:10px 12px}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--red)}
+.fb .why{display:block;font-weight:400;color:var(--ink);margin-top:4px}
+.hintrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hintrow button{border-style:dashed;min-height:38px;font-size:14px}
+.hint{background:var(--note);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}
+/* sort */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.acc{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--paper)}
+.acc .nm{font-weight:600;margin-bottom:6px}
+.acc .row{display:flex;gap:6px}.acc .row button{flex:1}
+.acc .tip{font-size:14px;margin-top:6px}
+/* ledgers */
+.t{font-family:"Source Serif 4",Georgia,serif;font-size:15px;width:100%;border-collapse:collapse;min-width:520px;table-layout:fixed}
+.t caption{font:600 17px "Source Serif 4",serif;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.t td,.t th{padding:3px 6px;vertical-align:bottom;border-bottom:1px solid var(--rule)}
+.t th{font-weight:600;text-align:right}.t th.l{text-align:left}
+.t td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.t td.mid{border-right:2px solid var(--ink)}
+.t tr.sum td.n{border-top:1px solid var(--ink);border-bottom:3px double var(--red);font-weight:600}
+.t tr.bal td{color:var(--green);font-weight:600}
+.ledger{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
+.mini{border:1px solid var(--rule);border-radius:10px;padding:6px 10px;background:var(--paper);font:15px "Source Serif 4",serif}
+.mini .h{font-weight:600;text-align:center;border-bottom:1px solid var(--ink);margin-bottom:3px}
+.mini .s{display:grid;grid-template-columns:1fr 1fr;font-variant-numeric:tabular-nums}
+.mini .s span:last-child{text-align:right;border-left:1px solid var(--ink)}
+.tb{font-family:"Source Serif 4",Georgia,serif;width:100%;border-collapse:collapse;font-size:15px;min-width:440px}
+.tb th{text-align:right;border-bottom:1px solid var(--ink);padding:4px 6px}.tb th:first-child{text-align:left}
+.tb td{padding:3px 6px;border-bottom:1px solid var(--rule)}
+.tb td.n{width:27%}
+.tb input{font:16px "Source Serif 4",serif;width:100%;padding:6px 8px;text-align:right;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);min-height:40px}
+.tb tr.sum td{font-weight:600;text-align:right;border-bottom:3px double var(--red);border-top:1px solid var(--ink)}
+.tb .m{font:14px "Public Sans";color:var(--red)}
+/* email */
+.email{border:1px solid var(--rule);border-radius:12px;background:var(--paper);margin-bottom:12px;overflow:hidden}
+.email .eh{padding:10px 14px;background:var(--soft);font-size:14px;line-height:1.6;border-bottom:1px solid var(--rule)}
+.email .eh b{display:inline-block;width:62px;color:var(--mute);font-weight:600}
+.email .eb{padding:12px 14px;font:15px/1.6 "Source Serif 4",serif}
+.email ol{margin:6px 0;padding-left:22px}
+.email .attach{display:inline-block;margin-top:6px;font:13px "Public Sans";border:1px solid var(--rule);border-radius:8px;padding:4px 8px;color:var(--mute)}
+.err{border-left:5px solid var(--brass)}
+.err .q{font-weight:600;margin-bottom:2px}
+.err .ben{font:italic 15px "Source Serif 4",serif;color:var(--mute)}
+.err .ask>div:first-child{grid-column:1/-1}
+.err.posted{border-left-color:var(--mute)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;margin:6px 0;cursor:pointer;min-height:44px;background:var(--paper)}
+.opt input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--green)}
+/* desk */
+.desk{position:sticky;top:70px}
+@media(max-width:1180px){.desk{position:static}}
+.fig{position:relative;height:180px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;font:600 14px "Source Serif 4",serif;text-align:center}
+.tot b{display:block;font-size:20px;white-space:nowrap}
+.verdict{margin:8px 0;text-align:center;font-weight:800}
+.verdict.vok{color:var(--ok)}.verdict.vbad{color:var(--red)}
+.calc{width:100%;border-collapse:collapse;font:14px "Source Serif 4",serif}
+.calc td{padding:3px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
+.calc td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;width:24%}
+.calc tr.hd td{font-weight:600;background:var(--soft)}
+.calc tr.ac td:first-child{padding-left:14px;color:var(--mute)}
+.calc tr.fin td{font-weight:600;border-top:1px solid var(--ink);border-bottom:3px double var(--red)}
+/* memo */
+.memohead{font:15px/1.5 "Source Serif 4",serif;border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:8px}
+.memo{font:16px/1.6 "Source Serif 4",serif;width:100%;min-height:150px;padding:12px;border-radius:10px;border:1px solid var(--rule);background:light-dark(#fffef8,#1a2620);color:var(--ink)}
+.pts{list-style:none;padding:0;margin:8px 0}
+.pts li{padding:6px 10px;border-radius:8px;margin:4px 0}
+/* goals drawer */
+#goals{position:fixed;inset:0 0 0 auto;width:min(520px,100%);background:var(--paper);z-index:12;box-shadow:-20px 0 40px #0004;transform:translateX(105%);transition:transform .25s;overflow:auto;padding:18px}
+#goals.on{transform:none}
+@media(prefers-reduced-motion:reduce){#goals{transition:none}}
+#goals h3{margin:16px 0 4px;font-size:18px}
+.goal{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin:6px 0}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:2px 8px;margin:4px 4px 0 0;background:var(--soft);color:var(--green)}
+.chip.done{background:var(--green);color:#fff}
+.supp{background:light-dark(#f4f1e8,#22201a);border-radius:10px;padding:10px 12px}
+.sm{font-size:13px;color:var(--mute)}
+/* ending */
+.bars div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 56px;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bars .tr{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.bars .tr i{display:block;height:100%;background:var(--green)}
+.bars .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.mrow{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule);cursor:pointer;background:var(--paper);width:100%;text-align:left;border-radius:0;border-left:0;border-right:0;border-top:0;font-weight:400;min-height:0}
+.mrow:hover{background:var(--soft)}
+.mrow .top1{display:flex;gap:6px;font-size:13px;color:var(--mute)}.mrow .top1 b{color:var(--ink);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow .top1 span{margin-left:auto;white-space:nowrap}
+.mrow .sj{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .pv{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow.unread .sj{font-weight:800}.mrow.unread .av{box-shadow:0 0 0 3px var(--brass)}
+.mrow.arrive{animation:arrive .6s ease-out}@keyframes arrive{from{transform:translateX(-30px);opacity:0;background:var(--note)}to{transform:none;opacity:1}}
+.cnt{background:#e6bf62;color:#1c1405;border-radius:20px;font-size:12px;font-weight:800;padding:1px 8px;margin-left:auto}
+#reader{position:fixed;inset:0;z-index:15;background:#0008;display:none;place-items:center;padding:16px}
+#reader.on{display:grid}
+#reader .box{background:var(--paper);border-radius:14px;width:min(720px,100%);max-height:90vh;overflow:auto;box-shadow:0 30px 60px #0006}
+#reader .eh{padding:14px 18px;background:var(--soft);font-size:14px;line-height:1.7}
+#reader .eh b{display:inline-block;width:70px;color:var(--mute);font-weight:600}
+#reader .eb{padding:16px 18px;font:16px/1.65 "Source Serif 4",serif}
+#reader .ft{display:flex;gap:8px;padding:0 18px 16px;flex-wrap:wrap}
+#toast{position:fixed;right:16px;top:66px;z-index:16;background:var(--deep);color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px #0005;transform:translateY(-140%);transition:transform .3s;max-width:320px;font-size:14px}
+#toast.on{transform:none}
+#sendAnim{position:fixed;inset:0;z-index:22;background:#0d2d22e6;display:none;place-items:center}
+#sendAnim.on{display:grid}
+.flight{position:relative;width:260px;height:220px}
+.sheet{position:absolute;left:55px;top:0;width:150px;height:190px;background:#fffef8;border-radius:6px;box-shadow:0 8px 20px #0004;padding:16px 14px;animation:fold 1.1s ease-in forwards}
+.sheet i{display:block;height:6px;background:#cfd8d3;border-radius:3px;margin:8px 0}
+@keyframes fold{70%{transform:translateY(60px) scale(.8)}100%{transform:translateY(95px) scale(.55);opacity:0}}
+.env{position:absolute;left:30px;top:110px;width:200px;opacity:0;animation:envin .3s .9s forwards,fly 1.1s 1.5s ease-in forwards}
+@keyframes envin{to{opacity:1}}
+@keyframes fly{30%{transform:translate(-10px,10px) rotate(-6deg)}100%{transform:translate(520px,-420px) rotate(18deg) scale(.4);opacity:0}}
+.sentTxt{position:absolute;left:0;right:0;bottom:-46px;text-align:center;color:#fff;font-weight:800;font-size:20px;opacity:0;animation:envin .4s 2.1s forwards}
+@media(prefers-reduced-motion:reduce){.sheet,.env,.sentTxt{animation:none;opacity:1}.sheet{display:none}}
+#end{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;overflow:auto}
+#end.on{display:block}
+.mailapp{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:0;min-height:calc(100% - 56px);max-width:1300px;margin:0 auto}
+@media(max-width:860px){.mailapp{grid-template-columns:minmax(0,1fr)}}
+.mlist{border-right:1px solid var(--rule);background:var(--paper)}
+.mlist h3{margin:0;padding:14px;font-size:16px;border-bottom:1px solid var(--rule)}
+.mread{padding:18px max(3vw,14px)}
+.letter{max-width:780px;margin:0 auto;background:var(--paper);border-radius:16px;overflow:hidden;border:1px solid var(--rule)}
+.letter .eh{padding:14px 20px;background:var(--soft);font-size:14px;line-height:1.7}.letter .eh b{display:inline-block;width:70px;color:var(--mute);font-weight:600}
+.letter .band2{padding:22px 24px 16px;color:#fff}
+.letter .band2 h2{font-size:clamp(28px,4.6vw,42px);margin:4px 0}
+.letter .in{padding:18px 24px 24px;font:16px/1.65 "Source Serif 4",serif}
+.letter .in .ui{font-family:"Public Sans",sans-serif}
+.art{display:block;width:100%;height:auto;border-radius:12px;margin:10px 0 14px}
+.empty{color:var(--mute);text-align:center;padding:60px 20px}
+.tbar{border:2px dashed var(--brass);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:var(--note)}
+.tbar .lbl{margin-bottom:6px}
+.tbar .hintrow{margin-top:4px}.tbar button{border-style:solid;min-height:38px;font-size:14px}
+.auto{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border:2px dashed var(--brass);border-radius:10px;padding:6px 10px;margin-bottom:12px;background:var(--note);font-size:14px;font-weight:600}
+.auto button{min-height:34px;padding:4px 10px;font-size:13px}
+.tasks button.lockd{opacity:.5;border-style:dashed}
+.mtab{display:flex;gap:6px;margin:12px 0 4px}.mtab button{flex:1;border-color:#1d5c45;background:#fff;color:#14251d}.mtab button.sel{background:#1d5c45;color:#fff}
+.pw{display:none}.pw.on{display:block}
+.tag{background:#e6bf62;color:#1c1405;border-radius:20px;font-size:12px;font-weight:800;padding:2px 8px;white-space:nowrap}
+textarea.res{width:100%;min-height:120px;font:14px/1.5 "Public Sans";padding:10px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.teacher{display:none}.teacher.on{display:block}
+@media(max-width:600px){.t,.tb{font-size:13px}.bars div{grid-template-columns:minmax(0,1fr) 70px 46px}}
+
+/* ---- Cash Detective additions ---- */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:1100px){.pair{grid-template-columns:minmax(0,1fr)}}
+.doc{border:1px solid var(--rule);border-radius:12px;background:var(--paper);overflow:hidden}
+.doc .dh{padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--rule);font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center}
+.doc .dh .sm{margin-left:auto;font-weight:400}
+.doc.bank .dh{background:light-dark(#e6eef7,#14202e)}
+.mt{font-family:"Source Serif 4",Georgia,serif;font-size:14.5px;width:100%;border-collapse:collapse;min-width:430px}
+.mt th{font:600 12.5px "Public Sans",sans-serif;color:var(--mute);text-align:right;padding:5px 6px;border-bottom:1px solid var(--ink)}
+.mt th.l{text-align:left}
+.mt td{padding:5px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
+.mt td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mt td.tk{width:26px;text-align:center;font:800 15px "Public Sans";color:var(--ok)}
+.mt tr.go{cursor:pointer}
+.mt tr.go:hover td{background:var(--soft)}
+.mt tr.pick td{background:light-dark(#fff1c7,#3a3110);box-shadow:inset 0 2px 0 var(--brass),inset 0 -2px 0 var(--brass)}
+.mt tr.m td{background:var(--okbg);color:var(--mute)}
+.mt tr.m td.tk{color:var(--ok)}
+.mt tr.fl td{background:var(--note)}
+.mt tr.fl td.tk{color:var(--brass)}
+.mt tr.no td{background:var(--redbg)!important}
+.mt tr.fixed td{color:var(--mute)}
+.mt tr.cl td{font-weight:600;border-top:1px solid var(--ink);border-bottom:3px double var(--red)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.prog{font:600 14px "Public Sans";margin:10px 0 0}
+.item{border:1px solid var(--rule);border-left:5px solid var(--brass);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--paper)}
+.item .src{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.item .what{font:16px "Source Serif 4",serif;margin:2px 0 8px}
+.item .bins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:700px){.item .bins{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.item .bins button{font-size:13px;line-height:1.2;padding:6px 6px;min-height:48px}
+.item .bins button small{display:block;font-weight:400;font-size:12px}
+.item.done{border-left-color:var(--ok)}
+.item .tip{font-size:14px;margin-top:6px}
+.bridge .fig{height:190px}
+.gap{margin:6px 0;text-align:center;font-weight:800;font-size:18px}
+.gap.vok{color:var(--ok)}.gap.vbad{color:var(--red)}
+.form{font-family:"Source Serif 4",Georgia,serif;width:100%;border-collapse:collapse;font-size:15px;min-width:420px}
+.form td{padding:4px 6px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.form td.n{width:26%}
+.form td.ind{padding-left:26px}
+.form input{font:16px "Source Serif 4",serif;width:100%;padding:6px 8px;text-align:right;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);min-height:40px}
+.form tr.tsum td{font-weight:600;border-top:1px solid var(--ink)}
+.form tr.fin td{font-weight:600;border-bottom:3px double var(--red)}
+.form .given{text-align:right;font-variant-numeric:tabular-nums;padding-right:14px}
+.tcb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:2px solid var(--ink)}
+.tcb>div:first-child{border-right:2px solid var(--ink)}
+.tcb .form{min-width:0}
+@media(max-width:760px){.tcb{grid-template-columns:minmax(0,1fr)}.tcb>div:first-child{border-right:0;border-bottom:2px solid var(--ink)}}
+.capt{font:600 17px "Source Serif 4",serif;text-align:center;margin:4px 0 6px}
+.stub{font:14px "Source Serif 4",serif;background:var(--note);border:1px dashed var(--brass);border-radius:10px;padding:8px 12px;margin-top:8px}
+
+.auto[hidden]{display:none}
+.mt td:first-child{white-space:nowrap}
+.mt{min-width:0}
+@media(max-width:1100px){.mt{min-width:430px}}
+.item .bins button.ok:disabled{opacity:1}
+
+.form{table-layout:fixed}
+.form td.n{width:auto}
+.tcb .form td:first-child{overflow-wrap:anywhere}
+.tcb .form tr:not(:first-child) td{height:52px}
+
+.err5 .row5{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:8px}
+@media(max-width:700px){.err5 .row5{grid-template-columns:minmax(0,1fr)}}
+.jr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,130px) auto;gap:8px;align-items:end;margin-top:8px}
+@media(max-width:760px){.jr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tacc{font:14px "Source Serif 4",serif;display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--ink);margin-top:4px}
+.tacc>div{padding:4px 6px}.tacc>div:first-child{border-right:2px solid var(--ink)}
+.tacc .ln{display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-bottom:1px solid var(--rule)}
+.tacc .ln span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tacc .new{animation:arrive .6s ease-out}
+.slot{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.slot .q{font:italic 15px "Source Serif 4",serif;color:var(--mute);margin-bottom:4px}
+.npsel{font-size:15px}
+.tasks{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.posted button:disabled,.posted select:disabled,.posted input:disabled{opacity:1}
+.seg button.sel.ok{background:var(--okbg);color:var(--ok)}
+.seg button.sel.bad{background:var(--redbg);color:var(--red)}
+
+</style>
+</head>
+<body>
+<div id="login">
+<div class="badge"><div class="strap"></div><div class="in">
+<div class="photo" id="ph">?</div>
+<p style="margin:0;font-weight:600;color:#1d5c45">Lumen Stationery</p>
+<h1>Staff pass</h1>
+<p>Role: Accounting assistant<br>Reports to: Ms Chan, accountant</p>
+<div class="mtab" id="mtab"><button type="button" class="sel" data-m="student">Student</button><button type="button" data-m="teacher">Teacher</button></div>
+
+<label for="nm">Your name</label><input id="nm" maxlength="24" autocomplete="off" placeholder="Type your name">
+<label for="seed">Staff number (from your teacher)</label><input id="seed" inputmode="numeric" maxlength="6" value="1">
+<p style="font-size:14px">Monday 1 June 2026. The May bank statement has arrived, and Ben's cash book does not show the same balance. Kelly's loan officer wants the bank figure confirmed today, and the May trial balance does not agree either.</p>
+<button class="primary" id="clockIn" type="button" style="width:100%;margin-top:6px">Clock in</button>
+</div></div>
+</div>
+
+<header class="bar">
+<div class="logo">Lumen <span>Back Office</span></div>
+<div class="who" id="who"></div><span class="tag" id="modeTag" hidden>Teacher mode</span>
+<button id="goalBtn" type="button">Learning goals</button>
+<div class="clock" id="clock">Mon 1 Jun 9:00</div>
+</header>
+
+<div class="shell">
+<aside class="win inbox"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Inbox<span class="cnt" id="unread" hidden>0</span></div><div class="bd" id="inbox"></div></aside>
+
+<main>
+<div class="tbar" id="tbar" hidden><span class="lbl">Teacher controls</span>
+<div class="hintrow"><button type="button" data-play="A">Play through to ending A</button><button type="button" data-play="B">Play through to ending B</button><button type="button" data-play="C">Play through to ending C</button><button type="button" id="keyBtn">Answer key</button></div>
+<p class="sm" style="margin:6px 0 0">Every task is open. Use the one-click bar at the top of each task to answer it all right, all wrong first or at random.</p></div>
+<div class="tasks" id="tasks"></div>
+<div class="work" id="work">
+<div>
+
+<section class="pane win" id="p1"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 1. Tick off the bank statement</div><div class="bd">
+<div class="auto" data-auto="1" hidden></div>
+<h2>Which entries appear in both records?</h2>
+<p class="brief">Click an entry in Ben's cash book, then the same entry on the bank statement. Matching pairs get a tick. The bank's date is often a day or two later than Ben's. Look at the cheque numbers.</p>
+<div class="pair">
+<div class="doc"><div class="dh">Cash book (bank column), May 2026 <span class="sm">kept by Ben Lau</span></div><div class="scroll"><table class="mt" id="cbT"></table></div></div>
+<div class="doc bank"><div class="dh">Lion Rock Bank: statement of account <span class="sm">A/C 012-448-7731</span></div><div class="scroll"><table class="mt" id="bsT"></table></div></div>
+</div>
+<div class="legend"><span><i style="background:var(--okbg)"></i>Ticked: in both records</span><span><i style="background:var(--note)"></i>Flagged: same cheque, different amount</span><span><i style="background:var(--redbg)"></i>Not a match</span></div>
+<div class="prog" id="t1prog"></div>
+<div id="t1Fb"></div>
+<div class="hintrow" id="t1Hints"></div>
+</div></section>
+
+<section class="pane win" id="p2"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 2. Sort the unticked items</div><div class="bd">
+<div class="auto" data-auto="2" hidden></div>
+<h2>Where does each difference go?</h2>
+<p class="brief">Ms Chan's method: first <b>update the cash book</b> for anything the shop did not know about. Then explain what is left on the <b>bank reconciliation statement (BRS)</b>, starting from the updated cash book balance. Watch the gap on the desk close as you sort.</p>
+<div id="items"></div>
+</div></section>
+
+<section class="pane win" id="p3"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 3. Write it up</div><div class="bd">
+<div class="auto" data-auto="3" hidden></div>
+<h2>Update the cash book and prepare the BRS</h2>
+<p class="brief">Type the amounts. The side totals add up as you type. Then send both to Ms Chan.</p>
+<div class="card"><div class="capt">Cash book (bank column), updated</div><div class="tcb"><div><table class="form" id="cbDr"></table></div><div><table class="form" id="cbCr"></table></div></div></div>
+<div class="card">
+<label for="brsHead" class="lbl">Heading</label>
+<select id="brsHead"><option value="">Choose the heading</option><option value="b">Lumen Stationery: Bank Reconciliation Statement for the month ended 31 May 2026</option><option value="a">Lumen Stationery: Bank Reconciliation Statement as at 31 May 2026</option></select>
+<div class="scroll" style="margin-top:10px"><table class="form" id="brsT"></table></div>
+</div>
+<div class="card" id="t3q"></div>
+<div class="hintrow"><button class="primary" id="t3Check" type="button" style="border-style:solid">Send to Ms Chan</button></div>
+<div id="t3Fb"></div>
+<div id="t3Hints"></div>
+</div></section>
+
+<section class="pane win" id="p4"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 4. Reply to Kelly</div><div class="bd">
+<div class="auto" data-auto="4" hidden></div>
+<div class="email" id="kellyMail"></div>
+<p class="brief">Reply in two to four sentences. Tell Kelly why the two balances differ, and why the shop prepares a BRS every month.</p>
+<div class="memohead" id="memoHead"></div>
+<label for="memo" class="lbl">Your memo</label>
+<textarea class="memo" id="memo" placeholder="Dear Kelly,"></textarea>
+<div class="hintrow"><button class="primary" id="send" type="button" style="border-style:solid">Send to Kelly</button><button type="button" id="memoHint" style="border-style:dashed">Hint</button></div>
+<div id="memoH"></div>
+<div id="memoFb"></div>
+</div></section>
+
+<section class="pane win" id="p5"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 5. Would the trial balance catch it?</div><div class="bd">
+<div class="auto" data-auto="5" hidden></div>
+<div class="email" id="benList"></div>
+<h2>Name each error and say if the trial balance still agrees</h2>
+<p class="brief">For each of Ben's mistakes, choose the type of error, then say whether the trial balance would still agree with it in the books. Check each one.</p>
+<div id="e5"></div>
+</div></section>
+
+<section class="pane win" id="p6"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 6. Correct the errors</div><div class="bd">
+<div class="auto" data-auto="6" hidden></div>
+<h2>Journalise the corrections</h2>
+<p class="brief">Choose the account to debit, the account to credit and the amount for each correcting entry (narrations not required). Corrections that go through the suspense account appear on the desk. The suspense account must end at zero.</p>
+<div id="e6"></div>
+</div></section>
+
+<section class="pane win" id="p7"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 7. Fix the profit</div><div class="bd">
+<div class="auto" data-auto="7" hidden></div>
+<h2>Prepare the statement of corrected net profit</h2>
+<p class="brief">For each error, choose whether correcting it increases or decreases the draft net profit, or has no effect, and type the amount. The desk adds it up as you go.</p>
+<div class="card"><div class="capt">Lumen Stationery: Statement of corrected net profit for the month ended 31 May 2026</div><div class="scroll"><table class="form" id="npT"></table></div></div>
+<div class="hintrow"><button class="primary" id="t7Check" type="button" style="border-style:solid">Send to Ms Chan</button></div>
+<div id="t7Fb"></div>
+<div id="t7Hints"></div>
+</div></section>
+
+<section class="pane win" id="p8"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 8. Brief Kelly</div><div class="bd">
+<div class="auto" data-auto="8" hidden></div>
+<div class="email" id="kelly2Mail"></div>
+<h2>Build your reply</h2>
+<p class="brief">Pick the sentence that answers each of Kelly's questions. Your reply is sent as one email.</p>
+<div id="e8"></div>
+<div class="hintrow"><button class="primary" id="send8" type="button" style="border-style:solid">Send to Kelly</button></div>
+<div id="t8Fb"></div>
+</div></section>
+
+<section class="teacher win" id="teacher"><div class="tt">Teacher key</div><div class="bd" id="tKey"></div></section>
+</div>
+
+<div class="desk card bridge" id="desk">
+<div class="lbl" id="deskLbl">Reconciliation desk</div>
+<div id="gapFig"><div class="fig"><svg id="sv" role="img" aria-label="Bars comparing the cash book balance and the bank statement balance"></svg></div>
+<div class="gap" id="gap"></div></div>
+<div class="lbl" style="margin-top:6px" id="calcLbl">How the gap closes</div>
+<table class="calc" id="calc"></table>
+</div>
+</div>
+</main>
+</div>
+
+<div id="goals" role="dialog" aria-label="Learning goals">
+<div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0">Learning goals</h2><button id="goalX" type="button" style="margin-left:auto">Close</button></div>
+<h3>C&amp;A 2(a) Financial Accounting: Control systems</h3>
+<p class="sm" style="margin:0">Elective part, Accounting strand. Topic: Bank reconciliation statement</p>
+<div class="goal"><b>(i)</b> Explain the functions of a bank reconciliation statement.<div><span class="chip" data-g="3">Task 3</span><span class="chip" data-g="4">Task 4</span></div></div>
+<div class="goal"><b>(ii)</b> Identify the reasons for the discrepancy between the cash book balance and the bank statement balance, and prepare a bank reconciliation statement.<div><span class="chip" data-g="1">Task 1</span><span class="chip" data-g="2">Task 2</span><span class="chip" data-g="3">Task 3</span></div></div>
+<p class="sm" style="margin:10px 0 0">Topic: Correction of errors</p>
+<div class="goal"><b>(iii)</b> Identify the types of accounting errors and their effects on the accounting records.<div><span class="chip" data-g="5">Task 5</span><span class="chip" data-g="7">Task 7</span><span class="chip" data-g="8">Task 8</span></div></div>
+<div class="goal"><b>(iv)</b> Make appropriate correcting entries and prepare the suspense account.<div><span class="chip" data-g="6">Task 6</span></div></div>
+<h3>EDB Supplementary Notes (Accounting strand)</h3>
+<div class="supp"><p style="margin:0">Control systems: no supplementary note is given.</p></div>
+<p class="sm">A chip turns green when you finish its task.</p>
+</div>
+
+<div id="reader" role="dialog" aria-label="Email"><div class="box"><div class="eh" id="rdH"></div><div class="eb" id="rdB"></div><div class="ft" id="rdF"></div></div></div>
+<div id="toast" role="status"></div>
+<div id="sendAnim" aria-hidden="true"><div class="flight"><div class="sheet"><i style="width:60%"></i><i></i><i></i><i style="width:80%"></i><i></i><i style="width:50%"></i></div>
+<svg class="env" viewBox="0 0 200 130"><rect x="2" y="2" width="196" height="126" rx="8" fill="#f3ead6" stroke="#a8761c" stroke-width="3"/><path d="M2 10 L100 78 L198 10" fill="none" stroke="#a8761c" stroke-width="3"/><path d="M2 128 L80 62 M198 128 L120 62" stroke="#d8c7a0" stroke-width="3"/><circle cx="100" cy="80" r="13" fill="#b3261e"/></svg>
+<div class="sentTxt" id="sentTxt">Sent to Kelly Ho</div></div></div>
+<div id="end" role="dialog" aria-label="End of shift mail"><header class="bar"><div class="logo">Lumen <span>Mail</span></div><div class="clock">Mon 1 Jun 18:02</div></header>
+<div class="mailapp"><div class="mlist"><h3>Inbox</h3><div id="endList"></div></div><div class="mread" id="endRead"><div class="empty">New mail is arriving...</div></div></div></div>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const f=n=>Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=x=>{const v=String(x).replace(/[,$\s]/g,'');return v===''?NaN:+v};
+const strip=h=>h.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+const rng=seed=>{let s=(seed*16807)%2147483647||7;return()=>(s=s*16807%2147483647)/2147483647};
+const PEOPLE={chan:['Ms Chan','Accountant','#1d5c45','MC'],ben:['Ben Lau','Part-time bookkeeper','#a8761c','BL'],kelly:['Kelly Ho','Owner, Lumen Stationery','#7a3e9d','KH'],bank:['Lion Rock Bank','Business banking','#2b5a8a','LR']};
+
+/* ---------- the numbers: one shop, one month, seeded by staff number ---------- */
+let SEED=1,MODE='student',name='',M,CB,BS,ITEMS,X,Y,UPD;
+function build(seed){const R=rng(seed+29),r=(a,b,st)=>a+Math.floor(R()*((b-a)/st+1))*st,m={};
+ m.O=r(9000,15000,100);m.d1=r(3000,5000,10);m.W=r(1500,3000,10);m.d2=r(3000,5000,10);m.d3=r(2500,4500,10);m.D=r(1200,2500,10);
+ m.rent=r(5000,7000,500);do{m.A=r(1203,4897,1)}while(String(m.A)[1]===String(m.A)[2]);{const d=String(m.A).split('');[d[1],d[2]]=[d[2],d[1]];m.Ar=+d.join('')}m.wages=r(2500,3500,100);m.rep=r(400,900,10);m.U1=r(1500,3000,10);m.U2=r(600,1200,10);
+ m.T=r(800,1800,10);m.S=r(300,600,10);m.C=r(30,150,10);m.I=r(10,60,1);m.wf=r(300100,399900,1);m.diff=m.Ar-m.A;
+ const ben=()=>m.O+m.d1+m.W+m.d2+m.d3+m.D-m.rent-m.Ar-m.wages-m.rep-m.U1-m.U2;
+ const bank=()=>{let b=m.O,lo=b;const rows=[['3 May','Cheque 201101',m.rent,0,'rent'],['5 May','Deposit',0,m.d1,'d1'],['11 May','Cheque 201102',m.A,0,'A'],['12 May','Cheque deposit',0,m.W,'W'],['14 May','Returned cheque '+m.wf,m.W,0,'Wret'],['16 May','Cheque 201103',m.wages,0,'wages'],['19 May','Deposit',0,m.d2,'d2'],['20 May','CR transfer: Mei Ling Books',0,m.T,'T'],['25 May','Cheque 201104',m.rep,0,'rep'],['26 May','Deposit',0,m.d3,'d3'],['27 May','DD: Shop insurance',m.S,0,'S'],['29 May','Service charges',m.C,0,'C'],['31 May','Interest',0,m.I,'I']];
+  rows.forEach(x=>{b+=x[3]-x[2];x.push(b);lo=Math.min(lo,b)});return{rows,lo,b}};
+ let bk=bank();const need=Math.max(1500-ben(),1000-bk.lo,0);if(need>0){m.O+=Math.ceil(need/100)*100;bk=bank()}
+ M=m;X=ben();Y=bk.b;UPD=X+m.T+m.I-m.W-m.S-m.C+m.diff;
+ CB=[{id:'c1',d:'4 May',det:'Cash sales',ref:'Slip 0412',s:'D',v:m.d1,k:'d1'},{id:'c2',d:'11 May',det:'Wing Fat School',ref:'Chq '+m.wf,s:'D',v:m.W,k:'W'},{id:'c3',d:'18 May',det:'Cash sales',ref:'Slip 0413',s:'D',v:m.d2,k:'d2'},{id:'c4',d:'25 May',det:'Cash sales',ref:'Slip 0414',s:'D',v:m.d3,k:'d3'},{id:'c5',d:'31 May',det:'Cash sales',ref:'Slip 0415',s:'D',v:m.D,k:'D'},
+  {id:'c6',d:'2 May',det:'Rent',ref:'Chq 201101',s:'C',v:m.rent,k:'rent'},{id:'c7',d:'8 May',det:'Dragon Paper Co',ref:'Chq 201102',s:'C',v:m.Ar,k:'A'},{id:'c8',d:'15 May',det:'Wages',ref:'Chq 201103',s:'C',v:m.wages,k:'wages'},{id:'c9',d:'22 May',det:'Repairs',ref:'Chq 201104',s:'C',v:m.rep,k:'rep'},{id:'c10',d:'28 May',det:'Dragon Paper Co',ref:'Chq 201105',s:'C',v:m.U1,k:'U1'},{id:'c11',d:'30 May',det:'Electricity',ref:'Chq 201106',s:'C',v:m.U2,k:'U2'}];
+ BS=bk.rows.map((x,i)=>({id:'b'+i,d:x[0],det:x[1],wd:x[2],dep:x[3],k:x[4],bal:x[5]}));
+ const eDr=m.diff>0,ad=Math.abs(m.diff);
+ ITEMS=[
+  {k:'T',src:'Bank statement only',what:`20 May: credit transfer from Mei Ling Books, $${f(m.T)}`,bin:'dr',v:m.T,cb:'Mei Ling Books (credit transfer)',why:'Mei Ling paid straight into the bank. The shop only found out from the statement, so the cash book is debited.',h1:'Did the shop know about this money when Ben closed the cash book?',h2:'The bank is right and the cash book is missing the receipt. Money in means a debit in the cash book.'},
+  {k:'Wret',src:'Bank statement only',what:`14 May: returned cheque ${m.wf} (Wing Fat School), $${f(m.W)}`,bin:'cr',v:m.W,cb:'Wing Fat School (dishonoured cheque)',why:'The cheque bounced, so the money Ben recorded on 11 May never arrived. Credit the cash book, and Wing Fat School owes the shop again.',h1:"Read Lion Rock Bank's email in your inbox.",h2:'Ben debited the cash book when the cheque came in. The bank has now taken the money back, so the cash book needs a credit to cancel it.'},
+  {k:'S',src:'Bank statement only',what:`27 May: direct debit for shop insurance, $${f(m.S)}`,bin:'cr',v:m.S,cb:'Insurance (direct debit)',why:'The bank paid the insurer automatically. The shop learns about it from the statement, so credit the cash book.',h1:'Who moved this money: the shop or the bank?',h2:'The bank paid it on the shop\'s standing instruction. Money out means a credit in the cash book.'},
+  {k:'C',src:'Bank statement only',what:`29 May: bank service charges, $${f(m.C)}`,bin:'cr',v:m.C,cb:'Bank charges',why:'The bank took its fee straight from the account. Credit the cash book.',h1:'Who took this money: the shop or the bank?',h2:'Only the bank knew the amount until the statement came. Money out means a credit in the cash book.'},
+  {k:'I',src:'Bank statement only',what:`31 May: interest received, $${f(m.I)}`,bin:'dr',v:m.I,cb:'Interest received',why:'The bank paid interest into the account. Debit the cash book.',h1:'Is this money in or money out for the shop?',h2:'Money in that only the bank knew about. Debit the cash book.'},
+  {k:'E',src:'Flagged in Task 1',what:`Cheque 201102 to Dragon Paper Co: Ben wrote $${f(m.Ar)}, the bank paid $${f(m.A)}`,bin:eDr?'dr':'cr',v:ad,cb:'Dragon Paper Co (cheque 201102 corrected)',why:eDr?`Ben deducted $${f(ad)} too much. Debit the cash book with $${f(ad)} to put it back.`:`Ben deducted $${f(ad)} too little. Credit the cash book with another $${f(ad)}.`,h1:"Which figure is right? Read Ben's message about the cheque stub.",h2:`The bank paid the correct $${f(m.A)}. Ben's cash book is out by $${f(ad)}. ${eDr?'He took off too much, so add it back (debit).':'He took off too little, so deduct more (credit).'}`},
+  {k:'U1',src:'Cash book only',what:`28 May: cheque 201105 to Dragon Paper Co, $${f(m.U1)}`,bin:'add',v:m.U1,why:'An unpresented cheque. The cash book is right; Dragon Paper has not banked it yet. Add it back on the BRS.',h1:'Is the cash book wrong here, or has the bank just not caught up?',h2:'The shop wrote the cheque on 28 May. The supplier has not presented it yet, so the bank balance is still higher. Add it on the BRS.'},
+  {k:'U2',src:'Cash book only',what:`30 May: cheque 201106 for electricity, $${f(m.U2)}`,bin:'add',v:m.U2,why:'Another unpresented cheque. Add it on the BRS.',h1:'Is the cash book wrong here, or has the bank just not caught up?',h2:'Written on 30 May and not yet presented. The cash book is right. Add it on the BRS.'},
+  {k:'D',src:'Cash book only',what:`31 May: cash sales banked, $${f(m.D)}`,bin:'less',v:m.D,why:'A deposit not yet credited. The bank will add it in June. Deduct it on the BRS.',h1:'Who has not recorded this yet: the shop or the bank?',h2:'The shop banked it after the bank\'s cut-off on 31 May. The cash book is right. On the BRS, deduct it to reach the bank\'s lower figure.'}];
+}
+const BIN={dr:['Cash book','Debit (add)'],cr:['Cash book','Credit (deduct)'],add:['BRS','Add'],less:['BRS','Less']};
+const MATCH=['d1','W','d2','d3','rent','A','wages','rep'];
+
+/* ---------- state ---------- */
+let cur=1,done={},S={},MAILS=[],clockMin=540,hints=0;
+function reset(){S={m:{},pick:null,w1:0,t2:{},placed:{},t3:null,memo:null,memoN:0,t5:{},e5:{},t6:{},e6:{},p6:[],t7:null,t8:null};done={};hints=0}
+
+/* ---------- shell: clock, toast, inbox, reader ---------- */
+const now=()=>`${Math.floor(clockMin/60)}:${String(clockMin%60).padStart(2,'0')}`;
+function tick(m){clockMin+=m;$('#clock').textContent='Mon 1 Jun '+now()}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.toggle('on',false),2800)}
+function say(who,html,open,delay=900,subj){setTimeout(()=>{const m={id:MAILS.length,who,html,open,subj:subj||strip(html).slice(0,46),time:now(),read:false};MAILS.unshift(m);renderInbox(m.id);toast('New email from '+PEOPLE[who][0]+': '+m.subj)},delay)}
+function renderInbox(newId){$('#inbox').innerHTML=MAILS.map(m=>{const[n,,c,i]=PEOPLE[m.who];return`<button type="button" class="mrow${m.read?'':' unread'}${m.id===newId?' arrive':''}" data-mail="${m.id}"><span class="av" style="background:${c}">${i}</span><span><span class="top1"><b>${n}</b><span>${m.time}</span></span><span class="sj" style="display:block">${esc(m.subj)}</span><span class="pv" style="display:block">${esc(strip(m.html).slice(0,70))}</span></span></button>`}).join('')||'<div class="typing">No mail yet.</div>';
+ const u=MAILS.filter(m=>!m.read).length;$('#unread').textContent=u;$('#unread').hidden=!u}
+function openMail(id){const m=MAILS.find(x=>x.id===id);if(!m)return;m.read=true;const[n,r]=PEOPLE[m.who];
+ $('#rdH').innerHTML=`<b>From</b>${n}, ${r}<br><b>To</b>${esc(name||'Accounting assistant')}<br><b>Subject</b>${esc(m.subj)}<br><b>Time</b>${m.time}`;$('#rdB').innerHTML=m.html;
+ $('#rdF').innerHTML=(m.open?`<button class="primary" type="button" data-go="${m.open}">Open Task ${m.open}</button>`:'')+'<button type="button" id="rdX">Close</button>';$('#reader').classList.add('on');renderInbox()}
+$('#inbox').addEventListener('click',e=>{const b=e.target.closest('[data-mail]');if(b)openMail(+b.dataset.mail)});
+$('#reader').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){$('#reader').classList.remove('on');go(+g.dataset.go)}if(e.target.id==='rdX'||e.target.id==='reader')$('#reader').classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#reader').classList.remove('on');$('#goals').classList.remove('on')}});
+function fb(el,ok,msg,why){el.className='fb '+(ok?'ok':'bad');el.innerHTML=msg+(why?`<span class="why">${why}</span>`:'')}
+function hintRow(box,h1,h2){box.innerHTML=`<div class="hintrow"><button type="button" data-h="1">Hint 1</button><button type="button" data-h="2" disabled>Hint 2</button></div><div class="hs"></div>`;
+ box.onclick=e=>{const b=e.target.closest('[data-h]');if(!b||b.disabled)return;hints++;const t=b.dataset.h==='1'?h1:h2;box.querySelector('.hs').insertAdjacentHTML('beforeend',`<div class="hint"><b>Hint ${b.dataset.h}.</b> ${t}</div>`);b.disabled=true;if(b.dataset.h==='1')box.querySelector('[data-h="2"]').disabled=false}}
+
+/* ---------- task navigation ---------- */
+const TN=[[1,'Tick off','Morning: bank'],[2,'Sort','Morning: bank'],[3,'Write it up','Morning: bank'],[4,'Reply to Kelly','Morning: memo'],[5,'Name the errors','Afternoon: errors'],[6,'Correct them','Afternoon: suspense'],[7,'Fix the profit','Afternoon: profit'],[8,'Brief Kelly','Afternoon: reply']];
+const locked=n=>MODE!=='teacher'&&n>1&&!done[n-1];
+function tasks(){$('#tasks').innerHTML=TN.map(([n,t,s])=>`<button type="button" data-t="${n}" aria-current="${n===cur}" class="${done[n]?'fin':''}${locked(n)?' lockd':''}">${done[n]?'✓ ':''}Task ${n}. ${t}<small>${locked(n)?'Locked':s}</small></button>`).join('')}
+$('#tasks').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)go(+b.dataset.t)});
+function go(n){if(locked(n)){toast(`Finish Task ${n-1} first.`);return}cur=n;$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p'+n));tasks();$('#work').classList.toggle('nodesk',![2,3,6,7].includes(n));desk();scrollTo({top:0,behavior:'smooth'})}
+function finish(n){if(done[n])return;done[n]=1;tick(35);tasks();$$(`.chip[data-g="${n}"]`).forEach(c=>c.classList.add('done'));
+ if(n===1){say('chan',`<p>Nice work. Everything that appears in both records is ticked.</p><p>The rest are the differences we need to explain. Some only the bank knew about, some the bank hasn't caught up with yet, and one is Ben's slip. Sort them in <b>Task 2</b>.</p>`,2,700,'Good. Now sort what is left');
+  say('bank',`<p>Dear Customer,</p><p><b>Returned cheque advice</b></p><p>Cheque no. ${M.wf} for <b>$${f(M.W)}</b>, drawn by Wing Fat School and deposited to your account on 12 May 2026, was returned unpaid on 14 May 2026.</p><p>Reason: <b>refer to drawer</b> (insufficient funds). The amount has been debited to your account.</p><p>Lion Rock Bank, Business Banking</p>`,null,2600,'Returned cheque advice: '+M.wf)}
+ if(n===2)say('chan',`<p>The gap is <b>zero</b>. The differences explain everything.</p><p>Now write it up properly: update the cash book first, then prepare the bank reconciliation statement. That's <b>Task 3</b>. I've added two quick questions as well.</p>`,3,700,'Gap closed. Write it up');
+ if(n===3){kellyMail();say('kelly',KM,4,900,'Which bank balance is right?')}
+ if(n===4){const kr=S.memoN>=3?'Clear, thank you. I can explain that to the loan officer.':S.memoN>=1?"Thanks. I think I follow, but I'll ask Ms Chan to go over it with me.":"Thanks, though I'm still not sure why the two figures were different.";
+  say('kelly',`<p>${kr}</p><p>Kelly</p>`,null,600,'Re: May bank balance');clockMin=14*60;tick(0);
+  say('chan',`<p>Good afternoon. Next job: the May trial balance did not agree. Total debits were <b>$${f(K)}</b> more than total credits, so I opened a <b>suspense account</b> with a credit of $${f(K)} to draft the accounts. Draft net profit: <b>$${f(NP)}</b>.</p><p>Ben went back to the source documents and found eight mistakes. First tell me which kind each one is, and which ones the trial balance could never have shown. That's <b>Task 5</b>.</p><p>Ms Chan</p>`,5,2200,'May trial balance does not agree')}
+ if(n===5)say('chan','<p>Good. Now journalise the corrections in <b>Task 6</b>. The suspense account must come back to zero.</p>',6,700,'Now correct them');
+ if(n===6)say('chan',`<p>Suspense is cleared. But the draft profit of $${f(NP)} is now out of date. Prepare a statement of corrected net profit in <b>Task 7</b>.</p>`,7,700,'Suspense cleared. Fix the profit');
+ if(n===7)say('kelly',K2,8,900,'Three quick questions about May');
+ if(n===8)playSend()}
+
+/* ---------- Task 1: tick off ---------- */
+function rowCls(k,id){const st=S.m[k];return st==='m'?'m':st==='f'?'fl':(S.pick&&S.pick.id===id?'pick go':'go')}
+function renderT1(){const dr=CB.filter(x=>x.s==='D'),cr=CB.filter(x=>x.s==='C'),tot=M.O+dr.reduce((a,x)=>a+x.v,0);
+ const tk=k=>S.m[k]==='m'?'✓':S.m[k]==='f'?'!':'';
+ $('#cbT').innerHTML=`<thead><tr><th class="l">Date</th><th class="l">Details</th><th class="l">Ref</th><th>Dr $</th><th>Cr $</th><th></th></tr></thead><tbody>
+ <tr class="fixed"><td>1 May</td><td>Balance b/d</td><td></td><td class="n">${f(M.O)}</td><td></td><td></td></tr>
+ ${CB.map(x=>`<tr class="${rowCls(x.k,x.id)}" data-cb="${x.id}" tabindex="0"><td>${x.d}</td><td>${x.det}</td><td>${x.ref}</td><td class="n">${x.s==='D'?f(x.v):''}</td><td class="n">${x.s==='C'?f(x.v):''}</td><td class="tk">${tk(x.k)}</td></tr>`).join('')}
+ <tr class="fixed"><td>31 May</td><td>Balance c/d</td><td></td><td></td><td class="n">${f(X)}</td><td></td></tr>
+ <tr class="cl"><td></td><td></td><td></td><td class="n">${f(tot)}</td><td class="n">${f(tot)}</td><td></td></tr></tbody>`;
+ $('#bsT').innerHTML=`<thead><tr><th class="l">Date</th><th class="l">Particulars</th><th>Withdrawals</th><th>Deposits</th><th>Balance</th><th></th></tr></thead><tbody>
+ <tr class="fixed"><td>1 May</td><td>Balance B/F</td><td></td><td></td><td class="n">${f(M.O)}</td><td></td></tr>
+ ${BS.map(x=>`<tr class="${rowCls(x.k,x.id)}" data-bs="${x.id}" tabindex="0"><td>${x.d}</td><td>${x.det}</td><td class="n">${x.wd?f(x.wd):''}</td><td class="n">${x.dep?f(x.dep):''}</td><td class="n">${f(x.bal)}</td><td class="tk">${tk(x.k)}</td></tr>`).join('')}
+ <tr class="cl"><td>31 May</td><td>Balance C/F</td><td></td><td></td><td class="n">${f(Y)}</td><td></td></tr></tbody>`;
+ const n=MATCH.filter(k=>S.m[k]).length;$('#t1prog').textContent=`${n} of ${MATCH.length} pairs found`}
+function tryMatch(cid,bid){const c=CB.find(x=>x.id===cid),b=BS.find(x=>x.id===bid);S.pick=null;
+ if(c.k===b.k){S.m[c.k]=c.k==='A'?'f':'m';if(c.k==='A'){fb($('#t1Fb'),true,'Flagged: same cheque number, different amount.','The bank paid $'+f(M.A)+' but Ben recorded $'+f(M.Ar)+'. Ms Chan will ask Ben.');say('ben',`<p>Sorry!! I just checked the stub for cheque 201102. It says <b>$${f(M.A)}</b>. I copied $${f(M.Ar)} into the cash book by mistake. The bank is right.</p>`,null,1200,'Cheque 201102: my mistake')}else $('#t1Fb').innerHTML=''}
+ else{S.w1++;const only=!MATCH.includes(b.k),msg=only?'That bank entry has no partner in the cash book. Leave it unticked for now.':!MATCH.includes(c.k)?'That cash book entry has no partner on the statement. Leave it unticked for now.':'These two are different entries. Check the amount and the cheque number.';
+  fb($('#t1Fb'),false,'Not a match.',msg);renderT1();[`[data-cb="${cid}"]`,`[data-bs="${bid}"]`].forEach(s=>{const r=$(s);if(r){r.classList.add('no');setTimeout(()=>r.classList.remove('no'),900)}});return}
+ renderT1();if(MATCH.every(k=>S.m[k]))finish(1)}
+function pickRow(side,id){const k=(side==='cb'?CB:BS).find(x=>x.id===id).k;if(S.m[k])return;
+ if(S.pick&&S.pick.side!==side){side==='cb'?tryMatch(id,S.pick.id):tryMatch(S.pick.id,id);return}
+ S.pick=S.pick&&S.pick.id===id?null:{side,id};renderT1()}
+$('#p1').addEventListener('click',e=>{const r=e.target.closest('[data-cb],[data-bs]');if(r)pickRow(r.dataset.cb?'cb':'bs',r.dataset.cb||r.dataset.bs)});
+$('#p1').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const r=e.target.closest('[data-cb],[data-bs]');if(r){e.preventDefault();pickRow(r.dataset.cb?'cb':'bs',r.dataset.cb||r.dataset.bs)}}});
+
+/* ---------- Task 2: sort ---------- */
+function renderT2(){$('#items').innerHTML=ITEMS.map((it,i)=>`<div class="item${S.placed[it.k]?' done':''}" id="it_${it.k}"><div class="src">${it.src}</div><div class="what">${it.what}</div>
+ <div class="bins">${Object.entries(BIN).map(([b,[a,c]])=>`<button type="button" data-it="${i}" data-b="${b}" class="${S.placed[it.k]&&it.bin===b?'ok':''}" ${S.placed[it.k]?'disabled':''}>${a}<small>${c}</small></button>`).join('')}</div>
+ <div class="tip" id="tip_${it.k}">${S.placed[it.k]?`<span style="color:var(--ok);font-weight:600">Right.</span> ${it.why}`:''}</div><div id="hb_${it.k}"></div></div>`).join('')}
+function place(i,b){const it=ITEMS[i];if(S.placed[it.k])return;if(!(it.k in S.t2))S.t2[it.k]=b===it.bin;
+ if(b===it.bin){S.placed[it.k]=1;renderT2();desk();if(ITEMS.every(x=>S.placed[x.k]))finish(2)}
+ else{const btn=$(`[data-it="${i}"][data-b="${b}"]`);btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),900);
+  $('#tip_'+it.k).innerHTML='<span style="color:var(--red);font-weight:600">Not there.</span> Try again, or take a hint.';const hb=$('#hb_'+it.k);if(!hb.innerHTML)hintRow(hb,it.h1,it.h2)}}
+$('#items').addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(b)place(+b.dataset.it,b.dataset.b)});
+
+/* ---------- the desk: gap meter with running working ---------- */
+function desk(){const gf=$('#gapFig');if(cur===6||cur===7){$('#deskLbl').textContent=cur===6?'Suspense desk':'Profit desk';$('#calcLbl').textContent=cur===6?'How the suspense balance clears':'Your working';gf.querySelector('.fig').style.display='none';return cur===6?deskSusp():deskNP()}
+ gf.querySelector('.fig').style.display='';$('#deskLbl').textContent='Reconciliation desk';$('#calcLbl').textContent='How the gap closes';const P=ITEMS.filter(x=>S.placed[x.k]),cbI=P.filter(x=>x.bin==='dr'||x.bin==='cr'),bI=P.filter(x=>x.bin==='add'||x.bin==='less');
+ const sg=x=>x.bin==='dr'||x.bin==='add'?1:-1,upd=X+cbI.reduce((a,x)=>a+sg(x)*x.v,0),exp=upd+bI.reduce((a,x)=>a+sg(x)*x.v,0),gap=Y-exp;
+ const row=(c,l,v,s='')=>`<tr class="${c}"><td>${l}</td><td class="n">${s}${f(v)}</td></tr>`;
+ $('#calc').innerHTML=row('hd',"Balance per Ben's cash book",X)+cbI.map(x=>row('ac',(x.cb||x.what).replace(/\s*\(.*\)/,''),x.v,sg(x)>0?'+ ':'− ')).join('')+
+  (cbI.length?row('hd','Updated cash book balance',upd):'')+bI.map(x=>row('ac',(x.k==='D'?'Less deposit not yet credited':'Add cheque '+(x.k==='U1'?'201105':'201106')),x.v,sg(x)>0?'+ ':'− ')).join('')+
+  row('fin','Our figure for the bank',exp)+row('','Bank statement says',Y)+`<tr><td><b>Gap still to explain</b></td><td class="n" style="color:${gap?'var(--red)':'var(--ok)'};font-weight:700">${gap<0?'−':''}${f(Math.abs(gap))}</td></tr>`;
+ const g=$('#gap');g.className='gap '+(gap?'vbad':'vok');g.textContent=gap?`Gap: $${f(Math.abs(gap))}`:'Reconciled: gap $0';draw(X,exp,Y)}
+function draw(x,e,y){const sv=$('#sv'),W=sv.clientWidth||300,H=sv.clientHeight||190;if(!W)return;const top=Math.max(x,e,y)*1.15,base=H-30,h=v=>Math.max(4,(v/top)*(base-20));
+ const bw=Math.min(90,W*0.24),lx=W*0.2,rx=W*0.58,ok=e===y,col=ok?'var(--ok)':'var(--brass)';
+ sv.innerHTML=`<line x1="10" x2="${W-10}" y1="${base}" y2="${base}" stroke="var(--ink)" stroke-width="2"/>
+ <line x1="${lx-10}" x2="${rx+bw+10}" y1="${base-h(y)}" y2="${base-h(y)}" stroke="var(--mute)" stroke-dasharray="5 4"/>
+ <rect x="${lx}" y="${base-h(e)}" width="${bw}" height="${h(e)}" rx="5" fill="${col}" opacity=".9"/>
+ ${x!==e?`<line x1="${lx-6}" x2="${lx+bw+6}" y1="${base-h(x)}" y2="${base-h(x)}" stroke="var(--red)" stroke-width="2"/><text x="${lx-8}" y="${base-h(x)+4}" text-anchor="end" font-size="11" fill="var(--red)" font-family="Public Sans">Ben</text>`:''}
+ <rect x="${rx}" y="${base-h(y)}" width="${bw}" height="${h(y)}" rx="5" fill="#2b5a8a" opacity=".9"/>
+ <text x="${lx+bw/2}" y="${base-h(e)-6}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)" font-family="Source Serif 4">$${f(e)}</text>
+ <text x="${rx+bw/2}" y="${base-h(y)-6}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)" font-family="Source Serif 4">$${f(y)}</text>
+ <text x="${lx+bw/2}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mute)" font-family="Public Sans">Our records</text>
+ <text x="${rx+bw/2}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mute)" font-family="Public Sans">Bank statement</text>`}
+addEventListener('resize',()=>desk());
+
+/* ---------- Task 3: write it up ---------- */
+let F3=[];
+function renderT3(){const eDr=M.diff>0,dr=[['Mei Ling Books (credit transfer)','T'],['Interest received','I']],cr=[['Wing Fat School (dishonoured cheque)','Wret'],['Insurance (direct debit)','S'],['Bank charges','C']];
+ (eDr?dr:cr).push(['Dragon Paper Co (cheque 201102)','E']);const V=k=>ITEMS.find(x=>x.k===k).v,inp=(id,lab)=>`<input id="${id}" inputmode="numeric" aria-label="${lab}">`;
+ F3=[...dr,...cr].map(([l,k])=>['f_'+k,V(k),l]).concat([['f_bal',UPD,'Balance c/d'],['b_upd',UPD,'Balance as per updated cash book'],['b_u1',M.U1,'Cheque 201105'],['b_u2',M.U2,'Cheque 201106'],['b_d',M.D,'Deposit not yet credited'],['b_y',Y,'Balance as per bank statement']]);
+ const pad=Math.max(0,cr.length+1-dr.length-1),PADR='<tr><td>&nbsp;</td><td></td></tr>'.repeat(pad);
+ $('#cbDr').innerHTML=`<colgroup><col><col style="width:118px"></colgroup><tr><td colspan="2" style="font:600 13px 'Public Sans';color:var(--mute)">Dr</td></tr><tr><td>31 May Balance b/d</td><td class="n given">${f(X)}</td></tr>`+dr.map(([l,k])=>`<tr><td>${l}</td><td class="n">${inp('f_'+k,l)}</td></tr>`).join('')+PADR+`<tr class="tsum"><td>Total</td><td class="n given" id="sumDr"></td></tr>`;
+ $('#cbCr').innerHTML=`<colgroup><col><col style="width:118px"></colgroup><tr><td colspan="2" style="font:600 13px 'Public Sans';color:var(--mute)">Cr</td></tr>`+cr.map(([l,k])=>`<tr><td>${l}</td><td class="n">${inp('f_'+k,l)}</td></tr>`).join('')+`<tr><td>31 May Balance c/d</td><td class="n">${inp('f_bal','Balance c/d')}</td></tr><tr class="tsum"><td>Total</td><td class="n given" id="sumCr"></td></tr>`;
+ $('#brsT').innerHTML=`<colgroup><col><col style="width:130px"><col style="width:130px"></colgroup><tr><td>Balance as per updated cash book</td><td class="n"></td><td class="n">${inp('b_upd','Balance as per updated cash book')}</td></tr>
+ <tr><td colspan="3"><b>Add:</b> Unpresented cheques</td></tr><tr><td class="ind">Cheque 201105</td><td class="n">${inp('b_u1','Cheque 201105')}</td><td></td></tr><tr><td class="ind">Cheque 201106</td><td class="n">${inp('b_u2','Cheque 201106')}</td><td class="n given" id="uSum"></td></tr>
+ <tr><td><b>Less:</b> Deposit not yet credited</td><td class="n"></td><td class="n">${inp('b_d','Deposit not yet credited')}</td></tr><tr class="fin"><td>Balance as per bank statement</td><td></td><td class="n">${inp('b_y','Balance as per bank statement')}</td></tr>`;
+ $('#t3q').innerHTML=`<p style="margin-top:0"><b>Ms Chan's quick questions</b></p>
+ <p class="lbl">1. Which bank balance goes into the statement of financial position at 31 May 2026?</p>${[['a',"The bank statement balance, $"+f(Y)],['b',"Ben's cash book balance, $"+f(X)],['c','The updated cash book balance']].map(([v,t])=>`<label class="opt" data-q="q1"><input type="radio" name="q1" value="${v}">${t}</label>`).join('')}
+ <p class="lbl" style="margin-top:12px">2. Wing Fat School's cheque bounced. What happens to Wing Fat School's account in the ledger?</p>${[['a','Nothing. The bank deals with it.'],['b','Debit Wing Fat School: it owes the shop the money again.'],['c','Credit Wing Fat School: the debt is written off.']].map(([v,t])=>`<label class="opt" data-q="q2"><input type="radio" name="q2" value="${v}">${t}</label>`).join('')}`;
+ sums()}
+function sums(){const g=id=>{const v=num($('#'+id)?.value);return isNaN(v)?0:v};const ids=F3.map(x=>x[0]);
+ const dr=X+ids.filter(i=>$('#cbDr #'+i)).reduce((a,i)=>a+g(i),0),cr=ids.filter(i=>$('#cbCr #'+i)).reduce((a,i)=>a+g(i),0);$('#sumDr').textContent=f(dr);$('#sumCr').textContent=f(cr);
+ $('#sumCr').style.color=$('#sumDr').style.color=dr===cr&&cr?'var(--ok)':'';$('#uSum').textContent=(g('b_u1')||g('b_u2'))?f(g('b_u1')+g('b_u2')):''}
+$('#p3').addEventListener('input',e=>{if(e.target.matches('input'))sums()});
+function check3(){let ok=0,tot=0;const mark=(el,good)=>{tot++;if(good)ok++;el.classList.toggle('ok',good);el.classList.toggle('bad',!good)};
+ F3.forEach(([id,v])=>mark($('#'+id),num($('#'+id).value)===v));mark($('#brsHead'),$('#brsHead').value==='a');
+ [['q1','c'],['q2','b']].forEach(([q,a])=>{const sel=$(`input[name="${q}"]:checked`);$$(`[data-q="${q}"]`).forEach(l=>l.classList.remove('ok','bad'));if(sel)sel.closest('label').classList.add(sel.value===a?'ok':'bad');tot++;if(sel&&sel.value===a)ok++});
+ if(S.t3===null)S.t3=ok/tot;
+ if(ok===tot){fb($('#t3Fb'),true,'Ms Chan: "Both agree. That bank figure I can give Kelly."');$('#t3Hints').innerHTML='';finish(3)}
+ else{fb($('#t3Fb'),false,`${tot-ok} item${tot-ok>1?'s':''} still wrong (red).`,'Fix the red boxes and send again.');if(!$('#t3Hints').innerHTML)hintRow($('#t3Hints'),'The updated cash book uses the sides you chose in Task 2. Balance c/d is the figure that makes both sides equal. On the BRS, start from that same balance.','Updated cash book balance = $'+f(UPD)+'. Then: + unpresented cheques − deposit not yet credited = $'+f(Y)+', the bank statement balance. The heading is "as at" because a BRS shows one day.')}}
+$('#t3Check').addEventListener('click',check3);
+
+/* ---------- Task 4: memo to Kelly ---------- */
+let KM='';
+function kellyMail(){KM=`<p>Hi,</p><p>Ben told me his cash book says <b>$${f(X)}</b> but the bank says <b>$${f(Y)}</b>. He thinks the bank made a mistake. Which one is right? And Ms Chan says you do this "reconciliation" every month. Do we really need it?</p><p>Short reply please. I'm meeting the loan officer at 4.</p><p>Kelly</p>`;
+ $('#kellyMail').innerHTML=`<div class="eh"><b>From</b>Kelly Ho, Owner<br><b>To</b>${esc(name||'Accounting assistant')}<br><b>Subject</b>Which bank balance is right?</div><div class="eb">${KM}</div>`;
+ $('#memoHead').innerHTML=`<b>To:</b> Kelly Ho &nbsp; <b>From:</b> ${esc(name||'Accounting assistant')} &nbsp; <b>Date:</b> 1 June 2026 &nbsp; <b>Re:</b> May bank balance`}
+const PTS=[['Timing differences: unpresented cheques or deposits not yet credited',/unpresent|not (yet )?(been )?presented|timing|not yet (been )?(credited|recorded|cleared|banked)|time lag|delay|in transit/i],
+ ['Items only the bank knew about (charges, transfers, dishonoured cheque)',/charge|dishono|bounc|return|transfer|interest|direct debit|standing order|insurance/i],
+ ['The BRS checks for errors or fraud',/error|mistake|fraud|accura|check|verif/i],
+ ['It gives the correct bank balance for the financial statements',/statement of financial position|balance sheet|financial statement|correct (bank )?(balance|figure)|true balance|updated (cash book )?balance/i]];
+function sendMemo(){const t=$('#memo').value.trim(),w=t.split(/\s+/).filter(Boolean).length;
+ if(w<15){fb($('#memoFb'),false,'Kelly asked for a short reply, but this is too short.','Write two to four sentences.');return}
+ const hit=PTS.map(([,re])=>re.test(t));S.memoN=hit.filter(Boolean).length;S.memo=S.memoN/PTS.length;
+ $('#memoFb').innerHTML=`<p style="margin:14px 0 4px"><b>Ms Chan's checklist</b> <span class="sm">(the system looks for these ideas)</span></p><ul class="pts">${PTS.map(([l],i)=>`<li class="${hit[i]?'ok':'bad'}">${hit[i]?'✓':'✗'} ${l}</li>`).join('')}</ul>`;
+ setTimeout(()=>finish(4),MODE==='teacher'?300:1600)}
+$('#send').addEventListener('click',sendMemo);
+$('#memoHint').addEventListener('click',()=>{const n=$('#memoH').children.length;if(n>=2)return;hints++;$('#memoH').insertAdjacentHTML('beforeend',`<div class="hint"><b>Hint ${n+1}.</b> ${n?'Say that the bank is not simply wrong: some items are timing differences, some the shop only learnt about from the statement. Then say the BRS checks for errors and gives the right balance for the statement of financial position.':'Think about the three kinds of item you sorted today.'}</div>`)});
+
+
+/* ---------- afternoon: errors and the suspense account ---------- */
+const ACC={wing:'Wing Fat School',mei:'Mei Ling Books',equip:'Equipment',repairs:'Repairs',pur:'Purchases',dragon:'Dragon Paper Co',elec:'Electricity',cash:'Cash',discA:'Discounts allowed',sales:'Sales',wages:'Wages',retOut:'Returns outwards',susp:'Suspense'};
+const TYPES={comm:'Error of commission',prin:'Error of principle',omit:'Error of omission',orig:'Error of original entry',rev:'Complete reversal of entries',comp:'Compensating error',single:'One side of the entry omitted',cast:'Casting error (undercast)',amt:'Wrong amount in one account',same:'Both entries on the same side'};
+let E,ERRS,K,NP,CNP;
+function buildErr(seed){const R=rng(seed+71),r=(a,b,st)=>a+Math.floor(R()*((b-a)/st+1))*st,e={};
+ e.a=r(800,2500,10);e.b=r(1500,4000,100);e.c=r(600,2000,10);e.d=r(300,900,10);e.e=r(50,300,10);e.g=r(1000,3000,100);e.h=r(200,600,10);e.np=r(38000,60000,10);
+ do{e.w=r(1203,4897,1)}while(String(e.w)[1]===String(e.w)[2]);{const d=String(e.w).split('');[d[1],d[2]]=[d[2],d[1]];e.wp=+d.join('')}
+ const wd=e.wp-e.w,wa=Math.abs(wd);E=e;
+ ERRS=[
+  {id:'a',txt:`A credit sale of $${f(e.a)} to Wing Fat School was posted to the account of Mei Ling Books.`,type:'comm',tb:true,dr:'wing',cr:'mei',v:e.a,np:0,
+   h1:'Is it the right kind of account, just the wrong customer?',h2:'Both are customers\' accounts, so the debit is still on the debit side and the TB still agrees. Correct it: debit Wing Fat School, credit Mei Ling Books.'},
+  {id:'b',txt:`A new display shelf bought by cheque for $${f(e.b)} was debited to the Repairs account.`,type:'prin',tb:true,dr:'equip',cr:'repairs',v:e.b,np:e.b,
+   h1:'Is a shelf an expense or a non-current asset?',h2:'Capital expenditure was treated as revenue expenditure. The debit is still a debit, so the TB agrees. Debit Equipment, credit Repairs.'},
+  {id:'c',txt:`A purchase invoice of $${f(e.c)} from Dragon Paper Co was not recorded in the books at all.`,type:'omit',tb:true,dr:'pur',cr:'dragon',v:e.c,np:-e.c,
+   h1:'Was anything posted on either side?',h2:'Nothing was posted, so both totals are short by the same amount and the TB agrees. Debit Purchases, credit Dragon Paper Co.'},
+  {id:'d',txt:`Electricity of $${f(e.d)} paid in cash was debited to the Cash account and credited to the Electricity account.`,type:'rev',tb:true,dr:'elec',cr:'cash',v:2*e.d,np:-2*e.d,
+   h1:'Compare the side each account got with the side it should get.',h2:`Both sides were swapped: a complete reversal. To fix it, debit Electricity and credit Cash with twice the amount, $${f(2*e.d)}: once to cancel the wrong entry, once to record the right one.`},
+  {id:'e',txt:`Discounts allowed of $${f(e.e)} in the cash book were not posted to the Discounts allowed account. The customers' accounts were correct.`,type:'single',tb:false,dr:'discA',cr:'susp',v:e.e,np:-e.e,
+   h1:'Which side of the double entry is missing?',h2:'The customers\' accounts were credited, but Discounts allowed was never debited. Only one side was posted, so the TB does not agree. Debit Discounts allowed, credit Suspense.'},
+  {id:'f',txt:`The sales day book was undercast by $${f(e.g)}. The customers' accounts were correct.`,type:'cast',tb:false,dr:'susp',cr:'sales',v:e.g,np:e.g,
+   h1:'Which account received too little?',h2:`The total posted to the Sales account was $${f(e.g)} too small, but each customer was debited correctly. Credit Sales, debit Suspense.`},
+  {id:'g',txt:`Wages of $${f(e.w)} paid by cheque were posted to the Wages account as $${f(e.wp)}. The bank entry was correct.`,type:'amt',tb:false,dr:wd>0?'susp':'wages',cr:wd>0?'wages':'susp',v:wa,np:wd>0?wa:-wa,
+   h1:'Only one account has the wrong figure. Which one, and by how much?',h2:wd>0?`The Wages account was debited $${f(wa)} too much. Credit Wages $${f(wa)}, debit Suspense.`:`The Wages account was debited $${f(wa)} too little. Debit Wages $${f(wa)}, credit Suspense.`},
+  {id:'h',txt:`Returns outwards of $${f(e.h)} were posted to the debit side of the Returns outwards account. The supplier's account was correct.`,type:'same',tb:false,dr:'susp',cr:'retOut',v:2*e.h,np:2*e.h,
+   h1:'Which side should Returns outwards be on?',h2:`Returns outwards should be credited. It was debited instead, so the debit total is $${f(2*e.h)} too big (twice the amount). Credit Returns outwards $${f(2*e.h)}, debit Suspense.`}];
+ K=ERRS.reduce((s,x)=>s+(x.dr==='susp'?x.v:x.cr==='susp'?-x.v:0),0);NP=e.np;CNP=NP+ERRS.reduce((s,x)=>s+x.np,0)}
+const sopt=(o,sel)=>'<option value="">Choose</option>'+Object.entries(o).map(([k,v])=>`<option value="${k}"${k===sel?' selected':''}>${v}</option>`).join('');
+
+/* Task 5 */
+function renderT5(){$('#benList').innerHTML=`<div class="eh"><b>From</b>Ben Lau, Part-time bookkeeper<br><b>To</b>Ms Chan; ${esc(name||'Accounting assistant')}<br><b>Subject</b>What I found in the May books</div><div class="eb"><p>Ms Chan asked me to check every May entry against the invoices and cheque stubs. I found eight mistakes, all mine. Sorry. They are listed below.</p></div>`;
+ $('#e5').innerHTML=ERRS.map((x,i)=>`<div class="card err err5" id="c5_${i}"><div class="q">(${x.id}) ${x.txt}</div>
+ <div class="row5"><div><label class="lbl" for="ty5_${i}">Type of error</label><select id="ty5_${i}">${sopt(TYPES)}</select></div>
+ <div><span class="lbl">Does the TB still agree?</span><div class="seg" data-q="tb5_${i}"><button type="button" data-v="y">Yes</button><button type="button" data-v="n">No</button></div></div>
+ <div><button class="primary" type="button" data-c5="${i}">Check</button></div></div><div id="f5_${i}"></div><div id="h5_${i}"></div></div>`).join('')}
+$('#e5').addEventListener('click',e=>{const s=e.target.closest('.seg button');if(s){const g=s.parentElement;g.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',b===s));g.dataset.val=s.dataset.v}
+ const c=e.target.closest('[data-c5]');if(c)check5(+c.dataset.c5)});
+function check5(i){const x=ERRS[i];if(S.e5[i]===1)return;const ty=$('#ty5_'+i).value,tb=$(`[data-q="tb5_${i}"]`).dataset.val;
+ if(!ty||!tb){fb($('#f5_'+i),false,'Choose a type and answer Yes or No first.');return}
+ const okT=ty===x.type,okB=(tb==='y')===x.tb;if(!(i in S.t5))S.t5[i]=okT&&okB;
+ $('#ty5_'+i).classList.toggle('ok',okT);$('#ty5_'+i).classList.toggle('bad',!okT);$(`[data-q="tb5_${i}"]`).querySelectorAll('button.sel').forEach(b=>{b.classList.toggle('ok',okB);b.classList.toggle('bad',!okB)});
+ if(okT&&okB){S.e5[i]=1;$('#c5_'+i).classList.add('posted');fb($('#f5_'+i),true,'Right.',x.tb?'Debits still equal credits, so only checking the source documents finds this one.':'Debits no longer equal credits, so this one is part of the suspense difference.');$('#h5_'+i).innerHTML='';
+  $$(`#c5_${i} select,#c5_${i} button`).forEach(b=>b.disabled=true);if(ERRS.every((_,k)=>S.e5[k]))finish(5)}
+ else{fb($('#f5_'+i),false,!okT&&!okB?'Both parts are wrong.':!okT?'The type is wrong.':'The type is right, but check the Yes/No.');if(!$('#h5_'+i).innerHTML)hintRow($('#h5_'+i),x.h1,x.h2)}}
+
+/* Task 6 */
+function renderT6(){$('#e6').innerHTML=ERRS.map((x,i)=>`<div class="card err" id="c6_${i}"><div class="q">(${x.id}) ${x.txt}</div>
+ <div class="jr"><div><label class="lbl" for="dr6_${i}">Debit</label><select id="dr6_${i}">${sopt(ACC)}</select></div><div><label class="lbl" for="cr6_${i}">Credit</label><select id="cr6_${i}">${sopt(ACC)}</select></div>
+ <div><label class="lbl" for="v6_${i}">Amount ($)</label><input class="num" id="v6_${i}" inputmode="numeric"></div><div><button class="primary" type="button" data-c6="${i}">Post</button></div></div><div id="f6_${i}"></div><div id="h6_${i}"></div></div>`).join('')}
+$('#e6').addEventListener('click',e=>{const c=e.target.closest('[data-c6]');if(c)check6(+c.dataset.c6)});
+function check6(i){const x=ERRS[i];if(S.e6[i])return;const dr=$('#dr6_'+i).value,cr=$('#cr6_'+i).value,v=num($('#v6_'+i).value);
+ if(!dr||!cr||isNaN(v)){fb($('#f6_'+i),false,'Fill in the debit, the credit and the amount.');return}
+ const okD=dr===x.dr,okC=cr===x.cr,okV=v===x.v;if(!(i in S.t6))S.t6[i]=okD&&okC&&okV;
+ [['dr6_',okD],['cr6_',okC],['v6_',okV]].forEach(([p,ok])=>{$('#'+p+i).classList.toggle('ok',ok);$('#'+p+i).classList.toggle('bad',!ok)});
+ if(okD&&okC&&okV){S.e6[i]=1;S.p6.push(i);$('#c6_'+i).classList.add('posted');$$(`#c6_${i} select,#c6_${i} input,#c6_${i} button`).forEach(b=>b.disabled=true);
+  fb($('#f6_'+i),true,'Posted.',x.dr==='susp'||x.cr==='susp'?'This one goes through the suspense account. Watch the desk.':'No suspense entry: this error never affected the TB.');$('#h6_'+i).innerHTML='';desk();if(ERRS.every((_,k)=>S.e6[k]))finish(6)}
+ else{fb($('#f6_'+i),false,'Not right yet.',okD&&okC?'The accounts are right. Check the amount.':'Check which account is debited and which is credited.');if(!$('#h6_'+i).innerHTML)hintRow($('#h6_'+i),x.h1,x.h2)}}
+function deskSusp(){const P=S.p6.map(i=>ERRS[i]).filter(x=>x.dr==='susp'||x.cr==='susp'),bal=-K+P.reduce((s,x)=>s+(x.dr==='susp'?x.v:-x.v),0);
+ const ln=(l,v,nw)=>`<div class="ln${nw?' new':''}"><span>${l}</span><span>${f(v)}</span></div>`,last=S.p6[S.p6.length-1];
+ const drL=P.filter(x=>x.dr==='susp').map(x=>ln(ACC[x.cr]+' ('+x.id+')',x.v,ERRS[last]===x)).join(''),crL=ln('Difference in trial balance',K)+P.filter(x=>x.cr==='susp').map(x=>ln(ACC[x.dr]+' ('+x.id+')',x.v,ERRS[last]===x)).join('');
+ const g=$('#gap');g.className='gap '+(bal?'vbad':'vok');g.textContent=bal?`Suspense balance: $${f(Math.abs(bal))} ${bal<0?'Cr':'Dr'}`:'Suspense cleared: $0';
+ $('#calc').innerHTML=`<tr><td colspan="2"><div class="capt" style="font-size:15px;margin:0">Suspense account</div><div class="tacc"><div><div class="sm">Dr</div>${drL||'<div class="ln"><span>&nbsp;</span><span></span></div>'}</div><div><div class="sm">Cr</div>${crL}</div></div></td></tr>
+ <tr class="hd"><td>Credit balance from the TB difference</td><td class="n">${f(K)}</td></tr>${P.map(x=>`<tr class="ac"><td>${x.dr==='susp'?'Debit':'Credit'} suspense (${x.id})</td><td class="n">${x.dr==='susp'?'− ':'+ '}${f(x.v)}</td></tr>`).join('')}
+ <tr class="fin"><td>Still in suspense</td><td class="n">${f(Math.abs(bal))}${bal?(bal<0?' Cr':' Dr'):''}</td></tr>`}
+
+/* Task 7 */
+function renderT7(){const SH={a:'Sale posted to Mei Ling Books',b:'Shelf debited to Repairs',c:'Dragon Paper invoice left out',d:'Electricity entries reversed',e:'Discounts allowed not posted',f:'Sales day book undercast',g:'Wages posted as $'+f(E.wp),h:'Returns outwards on the debit side'};
+ $('#npT').innerHTML='<colgroup><col><col style="width:150px"><col style="width:130px"></colgroup>'+`<tr><td>Net profit as per draft accounts</td><td></td><td class="n given">${f(NP)}</td></tr>`+
+ ERRS.map((x,i)=>`<tr><td>(${x.id}) ${SH[x.id]}</td><td><select class="npsel" id="ns_${i}" aria-label="Effect of error ${x.id}"><option value="">Choose</option><option value="+">Add</option><option value="-">Less</option><option value="0">No effect</option></select></td><td class="n"><input id="nv_${i}" inputmode="numeric" aria-label="Amount for error ${x.id}"></td></tr>`).join('')+
+ `<tr class="fin"><td>Corrected net profit</td><td></td><td class="n"><input id="ncnp" inputmode="numeric" aria-label="Corrected net profit"></td></tr>`}
+function np7(){let t=NP;const rows=ERRS.map((x,i)=>{const s=$('#ns_'+i).value,v=num($('#nv_'+i).value);const d=s==='+'?(v||0):s==='-'?-(v||0):0;t+=d;return[x,s,d]});return{t,rows}}
+function deskNP(){const{t,rows}=np7();$('#gap').className='gap';$('#gap').textContent=`Your corrected profit so far: $${f(t)}`;
+ $('#calc').innerHTML=`<tr class="hd"><td>Draft net profit</td><td class="n">${f(NP)}</td></tr>`+rows.filter(r=>r[1]).map(([x,s,d])=>`<tr class="ac"><td>(${x.id}) ${s==='0'?'no effect':s==='+'?'add':'less'}</td><td class="n">${s==='0'?'0':(d<0?'− ':'+ ')+f(Math.abs(d))}</td></tr>`).join('')+`<tr class="fin"><td>Corrected net profit</td><td class="n">${f(t)}</td></tr>`}
+$('#p7').addEventListener('input',()=>desk());$('#p7').addEventListener('change',()=>desk());
+function check7(){let ok=0,tot=0;const mark=(el,g)=>{tot++;if(g)ok++;el.classList.toggle('ok',g);el.classList.toggle('bad',!g)};
+ ERRS.forEach((x,i)=>{const s=$('#ns_'+i).value,v=num($('#nv_'+i).value),want=x.np>0?'+':x.np<0?'-':'0';mark($('#ns_'+i),s===want);mark($('#nv_'+i),want==='0'?(isNaN(v)||v===0):v===Math.abs(x.np))});mark($('#ncnp'),num($('#ncnp').value)===CNP);
+ if(S.t7===null)S.t7=ok/tot;
+ if(ok===tot){fb($('#t7Fb'),true,`Ms Chan: "Corrected net profit $${f(CNP)}. That's the figure Kelly needs."`);$('#t7Hints').innerHTML='';finish(7)}
+ else{fb($('#t7Fb'),false,`${tot-ok} box${tot-ok>1?'es':''} still wrong (red).`,'Ask: does correcting this error change an income or expense account? If it only moves an amount between asset or liability accounts, there is no effect on profit.');
+  if(!$('#t7Hints').innerHTML)hintRow($('#t7Hints'),'Errors (a) and (c) and (d): check which accounts are income or expenses. A correction that increases an expense reduces profit; one that increases income or returns outwards increases profit.','Only (a) has no effect: both accounts are customers. Repairs (an expense) goes down in (b), so add. Purchases, Electricity and Discounts allowed go up in (c), (d), (e), so less. Sales and Returns outwards go up in (f), (h), so add. In (g), check whether Wages went up or down.')}}
+$('#t7Check').addEventListener('click',check7);
+
+/* Task 8 */
+let K2='',SL=[];
+function renderT8(){K2=`<p>Hi,</p><p>Ms Chan says the trial balance did not agree and that she put $${f(K)} into a "suspense account". Ben now says it all balances, so I have three quick questions before I sign the May accounts:</p><ol><li>The trial balance agrees now, so are all the errors gone?</li><li>What was the suspense account for?</li><li>What is our real profit for May?</li></ol><p>Kelly</p>`;
+ $('#kelly2Mail').innerHTML=`<div class="eh"><b>From</b>Kelly Ho, Owner<br><b>To</b>${esc(name||'Accounting assistant')}<br><b>Subject</b>Three quick questions about May</div><div class="eb">${K2}</div>`;
+ const wrongNP=NP+K;SL=[
+  {q:'1. Are all the errors gone?',a:'c',o:[['a','Yes. Once the trial balance agrees, the books are free of errors.'],['b','Yes. Ben has posted every entry twice now.'],['c','Not necessarily. Four of the eight errors did not affect the trial balance at all. We found them only by checking the source documents.']]},
+  {q:'2. What was the suspense account for?',a:'a',o:[['a',`It held the difference of $${f(K)} so the trial balance could agree while we looked for the errors. It is now cleared to zero.`],['b','It is a savings account for money we are not sure about until the year end.'],['c',"It is an expense account for Ben's mistakes, so it reduces the profit."]]},
+  {q:'3. What is the real profit for May?',a:'b',o:[['a',`$${f(NP)}, the draft profit. The corrections only change the balance sheet.`],['b',`$${f(CNP)}, after correcting the errors that affected income and expenses.`],['c',`$${f(wrongNP)}, the draft profit plus the suspense balance.`]]}];
+ $('#e8').innerHTML=SL.map((s,i)=>`<div class="slot" id="s8_${i}"><div class="q">Kelly: ${s.q}</div>${s.o.map(([v,t])=>`<label class="opt" data-q="r8_${i}"><input type="radio" name="r8_${i}" value="${v}">${t}</label>`).join('')}</div>`).join('')}
+$('#send8').addEventListener('click',()=>{if(done[8])return;const sel=SL.map((s,i)=>$(`input[name="r8_${i}"]:checked`));if(sel.some(x=>!x)){fb($('#t8Fb'),false,'Pick a sentence for all three questions.');return}
+ let ok=0;sel.forEach((x,i)=>{const g=x.value===SL[i].a;if(g)ok++;$$(`[data-q="r8_${i}"]`).forEach(l=>l.classList.remove('ok','bad'));x.closest('label').classList.add(g?'ok':'bad')});
+ if(S.t8===null)S.t8=ok/SL.length;
+ if(ok===SL.length){fb($('#t8Fb'),true,'Sending your reply to Kelly...');finish(8)}else fb($('#t8Fb'),false,`${SL.length-ok} sentence${SL.length-ok>1?'s':''} would mislead Kelly.`,'Change the red ones before you send.')});
+
+/* ---------- results and endings ---------- */
+function results(){const t1=done[1]?MATCH.length/(MATCH.length+S.w1):0,v=Object.values(S.t2),t2=done[2]?v.filter(Boolean).length/ITEMS.length:0,t3=done[3]?S.t3:0,t4=done[4]?S.memo:0;
+ const avgO=o=>{const v=Object.values(o);return v.length?v.filter(Boolean).length/v.length:0},t5=done[5]?avgO(S.t5):0,t6=done[6]?avgO(S.t6):0,t7=done[7]?S.t7:0,t8=done[8]?S.t8:0;
+ const rows=[['Task 1. Tick off',t1],['Task 2. Sort the differences',t2],['Task 3. Cash book and BRS',t3],['Task 4. Memo to Kelly',t4],['Task 5. Name the errors',t5],['Task 6. Correcting entries',t6],['Task 7. Corrected net profit',t7],['Task 8. Brief Kelly',t8]];return{rows,overall:rows.reduce((a,r)=>a+r[1],0)/rows.length}}
+function rating(){const{rows,overall}=results(),pc=Math.round(overall*100);return{rows,pc,k:pc>=80&&S.memoN>=2?'A':pc>=50?'B':'C'}}
+function playSend(){const a=$('#sendAnim');a.classList.add('on');const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?900:2900;setTimeout(()=>{a.classList.toggle('on',false);showEnding()},ms)}
+const END={A:['#1d5c45','Books signed off','May is signed off',"The loan officer accepted your bank figure, and I have signed the May accounts with the corrected profit. From June, the bank reconciliation and the month-end checks are your job. Ben will sit with you to learn them."],
+ B:['#a8761c','Signed, after a recheck','May is signed, after a recheck',"The loan officer accepted the bank figure, but Ms Chan had to recheck parts of your work before I could sign the May accounts. She has sent you a report on what to practise."],
+ C:['#b3261e','The bank asks again','The loan officer wants the figures again',"The loan officer found problems in the figures I gave her and asked for corrected ones by Wednesday. I can't sign the May accounts yet. Ms Chan will go through bank reconciliation and error correction with you tomorrow."]};
+let ENDM=[];
+function showEnding(){const{rows,pc,k}=rating(),[col,title,subj,story]=END[k];
+ const kl=(S.memoN>=3?'Your bank memo was clear: the bank was not wrong, the two records just had different items in them.':S.memoN>=1?"I got part of your bank memo, but Ms Chan still had to explain why the two balances were different.":"Your bank memo didn't really tell me why the two balances were different, so I went into the meeting unsure.")+' '+(S.t8===1?'And your answers about the errors were exactly what I needed.':'Your answers about the errors needed a second look from Ms Chan.');
+ const weak=rows.filter(r=>r[1]<0.7).map(r=>r[0]),txt=`Lumen Back Office: Cash Detective\nName: ${name||'-'}\nStaff number: ${SEED}\nEnding: ${k} (${title})\nOverall: ${pc}%\n`+rows.map(([a,v])=>`${a}: ${Math.round(v*100)}%`).join('\n')+`\nHints used: ${hints}`;
+ ENDM=[{who:'kelly',subj,html:`<div class="band2" style="background:${col}"><div class="ui">Ending ${k} of 3</div><h2 class="ui">${title}</h2></div><div class="in"><p>Hi ${esc(name||'there')},</p><p>${kl}</p><p>${story}</p><p>Kelly</p></div>`},
+  {who:'chan',subj:'Your shift report',html:`<div class="in"><p>Hi ${esc(name||'there')}, here is how today went. Scores count answers right first time.</p><div class="bars ui">${rows.map(([a,v])=>`<div><span>${a}</span><span class="tr"><i style="width:${Math.round(v*100)}%"></i></span><span class="v">${Math.round(v*100)}%</span></div>`).join('')}</div>
+  <p class="ui"><b>Overall ${pc}%.</b> Hints used: ${hints}.${weak.length?' Practise next: '+weak.join('; ')+'.':''}</p>
+  <div class="ui"><label class="lbl" for="resTxt">Copy these results for your teacher</label><textarea class="res" id="resTxt" readonly>${esc(txt)}</textarea>
+  <div class="hintrow"><button type="button" id="copy" style="border-style:solid">Copy results</button><button class="primary" type="button" id="again" style="border-style:solid">Start a new shift</button><button type="button" id="back" style="border-style:solid">Back to my desk</button></div><div id="copyMsg"></div></div><p>Ms Chan</p></div>`}];
+ ENDM.forEach(m=>m.shown=false);$('#endList').innerHTML='';$('#endRead').innerHTML='<div class="empty">New mail is arriving...</div>';$('#end').classList.add('on');$('#end').scrollTop=0;
+ setTimeout(()=>{ENDM[0].shown=1;endList(0);toast('New email from Kelly Ho');$('#endRead').innerHTML='<div class="empty">You have new mail. Open Kelly\'s email.</div>'},800);
+ setTimeout(()=>{ENDM[1].shown=1;endList(1)},2000)}
+function endList(nw){$('#endList').innerHTML=ENDM.map((m,i)=>m.shown?`<button type="button" class="mrow${m.read?'':' unread'}${i===nw?' arrive':''}" data-em="${i}"><span class="av" style="background:${PEOPLE[m.who][2]}">${PEOPLE[m.who][3]}</span><span><span class="top1"><b>${PEOPLE[m.who][0]}</b><span>18:0${i+1}</span></span><span class="sj" style="display:block">${m.subj}</span><span class="pv" style="display:block">${strip(m.html).slice(0,60)}</span></span></button>`:'').join('')}
+$('#end').addEventListener('click',e=>{const r=e.target.closest('[data-em]');if(r){const m=ENDM[+r.dataset.em];m.read=true;endList();
+  $('#endRead').innerHTML=`<div class="letter"><div class="eh"><b>From</b>${PEOPLE[m.who][0]}, ${PEOPLE[m.who][1]}<br><b>To</b>${esc(name||'Accounting assistant')}<br><b>Subject</b>${m.subj}</div>${m.html}</div>`;if(innerWidth<860)$('#endRead').scrollIntoView()}
+ if(e.target.id==='back')$('#end').classList.toggle('on',false);if(e.target.id==='again')location.reload();
+ if(e.target.id==='copy')navigator.clipboard?.writeText($('#resTxt').value).then(()=>fb($('#copyMsg'),true,'Copied.'),()=>{$('#resTxt').select();fb($('#copyMsg'),false,'Select the text and copy it.')})});
+
+/* ---------- teacher ---------- */
+function teacherKey(){const E=ITEMS.find(x=>x.k==='E');
+ $('#tKey').innerHTML=`<p>Answers for staff number <b>${SEED}</b>. Ben's cash book $${f(X)}; bank statement $${f(Y)}.</p>
+ <p><b>Task 1:</b> 7 exact pairs (4 deposits incl. Wing Fat's cheque, cheques 201101, 201103, 201104) and cheque 201102 flagged ($${f(M.Ar)} vs $${f(M.A)}).</p>
+ <p><b>Task 2:</b> ${ITEMS.map(x=>`${x.what.split(':')[0].replace(/,.*/,'')} → ${BIN[x.bin].join(' ')}`).join('; ')}.</p>
+ <p><b>Task 3:</b> updated cash book: $${f(X)} + ${f(M.T)} + ${f(M.I)} − ${f(M.W)} − ${f(M.S)} − ${f(M.C)} ${M.diff>0?'+':'−'} ${f(E.v)} = <b>$${f(UPD)}</b>. BRS: $${f(UPD)} + ${f(M.U1)} + ${f(M.U2)} − ${f(M.D)} = <b>$${f(Y)}</b>. Heading "as at". Q1 c, Q2 b.</p>
+ <p><b>Task 4:</b> keyword check on four points (timing differences; bank-only items; errors/fraud; correct balance for the financial statements)..</p>
+ <p><b>Task 5 and 6</b> (TB difference: debits exceed credits by $${f(K)}, suspense Cr $${f(K)}):</p><div class="scroll"><table class="tb"><thead><tr><th>Error</th><th style="text-align:left">Type</th><th>TB agrees?</th><th style="text-align:left">Dr</th><th style="text-align:left">Cr</th><th>$</th><th>Profit</th></tr></thead><tbody>${ERRS.map(x=>`<tr><td>(${x.id})</td><td>${TYPES[x.type]}</td><td style="text-align:right">${x.tb?'Yes':'No'}</td><td>${ACC[x.dr]}</td><td>${ACC[x.cr]}</td><td style="text-align:right">${f(x.v)}</td><td style="text-align:right">${x.np?(x.np>0?'+':'−')+f(Math.abs(x.np)):'no effect'}</td></tr>`).join('')}</tbody></table></div>
+ <p><b>Task 7:</b> draft $${f(NP)} → corrected net profit <b>$${f(CNP)}</b>. <b>Task 8:</b> 1 c, 2 a, 3 b.</p>
+ <p>Ending A needs 80% overall and at least two memo points in Task 4; ending B needs 50%.</p>`}
+const dec=m=>m==='right'?true:m==='wrong'?false:Math.random()<0.5;
+const MEMO={right:'Dear Kelly, the bank is not wrong. Some cheques we wrote have not been presented yet and our last deposit was not yet credited, so these are timing differences. The statement also showed bank charges, a credit transfer and a dishonoured cheque that the cash book did not have, so I updated it. A bank reconciliation every month checks for errors and fraud and gives the correct bank balance for the statement of financial position.',
+ part:'Dear Kelly, the two balances are different because some of our cheques have not been presented to the bank yet. Ben\'s figure will be fine later in June.',
+ wrong:'Dear Kelly, Ben is right and the bank is at fault. We do not need to do this every month because Ben adds up the book himself.'};
+const AUTO={
+ 1:m=>MATCH.forEach(k=>{if(S.m[k])return;const c=CB.find(x=>x.k===k),b=BS.find(x=>x.k===k);if(!dec(m))tryMatch(c.id,BS.find(x=>x.k==='T').id);tryMatch(c.id,b.id)}),
+ 2:m=>ITEMS.forEach((it,i)=>{if(S.placed[it.k])return;if(!dec(m))place(i,Object.keys(BIN).find(b=>b!==it.bin));place(i,it.bin)}),
+ 3:m=>{if(done[3])return;const fill=good=>{F3.forEach(([id,v])=>{$('#'+id).value=(good===null?dec('rand'):good)?v:v+100});$('#brsHead').value=good===false?'b':'a';$(`input[name="q1"][value="${good===false?'a':'c'}"]`).checked=true;$(`input[name="q2"][value="${good===false?'a':'b'}"]`).checked=true;sums()};
+  fill(m==='right'?true:m==='wrong'?false:null);check3();if(!done[3]){fill(true);check3()}},
+ 4:m=>{if(done[4])return;$('#memo').value=MEMO[m==='right'?'right':m==='wrong'?'wrong':['right','part','wrong'][Math.floor(Math.random()*3)]];sendMemo()},
+ 5:m=>ERRS.forEach((x,i)=>{if(S.e5[i])return;const put=(t,b)=>{$('#ty5_'+i).value=t;$(`[data-q="tb5_${i}"] [data-v="${b}"]`).click();check5(i)};if(!dec(m))put(x.type==='comm'?'prin':'comm',x.tb?'n':'y');put(x.type,x.tb?'y':'n')}),
+ 6:m=>ERRS.forEach((x,i)=>{if(S.e6[i])return;const put=(d,c,v)=>{$('#dr6_'+i).value=d;$('#cr6_'+i).value=c;$('#v6_'+i).value=v;check6(i)};if(!dec(m))put(x.cr,x.dr,x.v);put(x.dr,x.cr,x.v)}),
+ 7:m=>{if(done[7])return;const fill=good=>{ERRS.forEach((x,i)=>{const g=good===null?dec('rand'):good,w=x.np>0?'+':x.np<0?'-':'0';$('#ns_'+i).value=g?w:(w==='+'?'-':'+');$('#nv_'+i).value=x.np?Math.abs(x.np):(g?'':x.v)});$('#ncnp').value=good===false?NP:CNP;desk()};
+  fill(m==='right'?true:m==='wrong'?false:null);check7();if(!done[7]){fill(true);check7()}},
+ 8:m=>{if(done[8])return;const pick=g=>SL.forEach((s,i)=>{const v=(g===null?dec('rand'):g)?s.a:s.o.find(o=>o[0]!==s.a)[0];$(`input[name="r8_${i}"][value="${v}"]`).checked=true});pick(m==='right'?true:m==='wrong'?false:null);$('#send8').click();if(!done[8]){pick(true);$('#send8').click()}}};
+$$('.auto').forEach(a=>a.innerHTML='One-click answers: <button type="button" data-a="right">All correct</button><button type="button" data-a="wrong">All wrong first</button><button type="button" data-a="rand">Random</button>');
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a){const n=+a.closest('.auto').dataset.auto;AUTO[n](a.dataset.a)}
+ const p=e.target.closest('[data-play]');if(p){const k=p.dataset.play,plan={A:['right','right','right','right','right','right','right','right'],B:['right','wrong','right','part','right','wrong','right','right'],C:['wrong','wrong','wrong','wrong','wrong','wrong','wrong','wrong']}[k];
+  [1,2,3].forEach((n,i)=>{go(n);AUTO[n](plan[i])});go(4);if(!done[4]){$('#memo').value=MEMO[plan[3]];sendMemo()}setTimeout(()=>{[5,6,7,8].forEach(n=>{go(n);AUTO[n](plan[n-1])})},600)}});
+$('#keyBtn').addEventListener('click',()=>{const t=$('#teacher');t.classList.toggle('on');if(t.classList.contains('on')){teacherKey();t.scrollIntoView({behavior:'smooth'})}});
+
+/* ---------- login ---------- */
+$('#mtab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;MODE=b.dataset.m;$$('#mtab button').forEach(x=>x.classList.toggle('sel',x===b));});
+$('#nm').addEventListener('input',e=>{$('#ph').textContent=(e.target.value.trim()[0]||'?').toUpperCase()});
+$('#goalBtn').addEventListener('click',()=>$('#goals').classList.add('on'));$('#goalX').addEventListener('click',()=>$('#goals').classList.remove('on'));
+function start(){name=$('#nm').value.trim();SEED=Math.max(1,parseInt($('#seed').value)||1);build(SEED);reset();
+ $('#who').textContent=(name||'Accounting assistant')+' · Staff no. '+SEED;$('#login').remove();
+ if(MODE==='teacher'){$('#modeTag').hidden=false;$('#tbar').hidden=false;$$('.auto').forEach(a=>a.hidden=false)}
+ buildErr(SEED);renderT1();renderT2();renderT3();renderT5();renderT6();renderT7();renderT8();renderInbox();go(1);
+ say('chan',`<p>Good morning! Lion Rock Bank's May statement arrived. Ben's cash book shows <b>$${f(X)}</b> at 31 May, but the bank says <b>$${f(Y)}</b>.</p><p>Kelly's loan officer wants the bank figure today, so let's find out why. First, tick off every entry that appears in both records. That's <b>Task 1</b>.</p><p>Ms Chan</p>`,1,500,'May bank statement: please tick off');
+ say('ben',`<p>Morning! I balanced the bank column on Friday: $${f(X)}. I added it up twice, so I think the bank has made a mistake.</p>`,null,2400,'Cash book balanced on Friday')}
+$('#clockIn').addEventListener('click',start);
+}
+</script>
+</body>
+</html>

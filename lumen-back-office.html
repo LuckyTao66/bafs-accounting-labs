@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Back Office</title>
+<meta name="claude:search" content="An immersive workplace game for learning the trial balance in HKDSE BAFS. The student clocks in as a new accounting assistant at a small stationery shop, takes messages and emails from the accountant, the part-time bookkeeper and the owner, balances off ledger accounts, prepares a trial balance, catches the bookkeeper's errors on a live balance scale with a running calculation, and writes a memo the owner replies to. Ends with one of three endings and a results report. Looks like an office workstation with an inbox and task windows.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE an office workstation on month-end day: quiet, real, a little tense
+   IDEA the back-office computer at Lumen Stationery: inbox on the left, task windows in the middle, the scale on the desk
+   PICTURE the live balance scale with its running calculation, and the accounting cycle strip showing where the job sits
+   COLOUR ledger green chrome, white paper windows, red ink and red backgrounds for wrong, brass for the scale
+   TYPE Public Sans for the system, Source Serif 4 for ledgers, emails and memos
+   LAYOUT laptop: top bar, inbox column, work window with desk panel; phone: top bar, inbox strip, work window stacked */
+:root{color-scheme:light dark;--bg:light-dark(#e9efeb,#0c1612);--paper:light-dark(#ffffff,#15231c);--ink:light-dark(#14251d,#e8f1ec);--mute:light-dark(#5a6e63,#9fb5a9);--green:light-dark(#1d5c45,#5fb48f);--deep:#123d2e;--rule:light-dark(#d5e3da,#284236);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fde3e1,#4a1714);--okbg:light-dark(#dff3e6,#143a24);--ok:light-dark(#1b7a40,#74d39a);--brass:light-dark(#a8761c,#e0b04f);--soft:light-dark(#eef5f0,#1b2e25);--note:light-dark(#fff6da,#30280e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid var(--green);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--green);color:light-dark(#fff,#0c1612)}
+button.sel{background:var(--green);color:light-dark(#fff,#0c1612)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input.num,select{font:16px "Public Sans";padding:8px 10px;border-radius:8px;border:1px solid var(--mute);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input.num{text-align:right}
+.ok{border-color:var(--ok)!important;background:var(--okbg)!important}
+.bad{border-color:var(--red)!important;background:var(--redbg)!important}
+/* login */
+#login{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 70% 20%,#2a6b52,#0d2d22 70%);display:grid;place-items:center;padding:16px;overflow:auto}
+.badge{background:#fff;color:#14251d;border-radius:18px;width:min(400px,100%);box-shadow:0 30px 60px #0007;overflow:hidden}
+.badge .strap{height:22px;background:repeating-linear-gradient(90deg,#1d5c45 0 14px,#2b7a5c 14px 28px)}
+.badge .in{padding:22px}
+.badge h1{margin:0;font-size:30px;line-height:1.05;letter-spacing:-.02em}
+.badge .photo{width:84px;height:84px;border-radius:12px;background:#dfe9e3;display:grid;place-items:center;font:800 34px "Public Sans";color:#1d5c45;float:right;margin-left:12px}
+.badge label{display:block;font-weight:600;margin:12px 0 4px}
+.badge input{width:100%;font:16px "Public Sans";padding:10px;border-radius:8px;border:1px solid #8aa;min-height:44px;background:#fff;color:#14251d}
+.badge p{margin:6px 0;color:#4b5f55}
+/* shell */
+.bar{height:56px;background:var(--deep);color:#eaf6ef;display:flex;align-items:center;gap:14px;padding:0 max(2vw,12px);position:sticky;top:0;z-index:8}
+.logo{font-weight:800;white-space:nowrap}.logo span{color:#e6bf62}
+.clock{margin-left:auto;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar button{min-height:38px;padding:4px 12px;border-color:#9cc9b2;background:transparent;color:#fff}
+.who{white-space:nowrap;font-size:14px;color:#cfe5d8;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.who{display:none}.logo{font-size:14px}.bar{gap:8px}.clock{font-size:13px}.bar button{padding:4px 8px;font-size:13px}}
+@media(max-width:420px){.logo span{display:none}}
+.shell{display:grid;grid-template-columns:minmax(0,310px) minmax(0,1fr);gap:14px;padding:14px max(2vw,12px);max-width:1440px;margin:0 auto}
+@media(max-width:960px){.shell{grid-template-columns:minmax(0,1fr)}}
+.win{background:var(--paper);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.win>.tt{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--rule);font-weight:600;font-size:14px}
+.dots{display:flex;gap:5px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--rule)}
+.win>.bd{padding:14px}
+/* inbox */
+.inbox{align-self:start;position:sticky;top:70px}
+@media(max-width:960px){.inbox{position:static}}
+.inbox .bd{padding:0;max-height:calc(100vh - 120px);overflow:auto}
+@media(max-width:960px){.inbox .bd{max-height:30vh}}
+.msg{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:12px;border-bottom:1px solid var(--rule)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.msg .h{font-size:13px;color:var(--mute)}.msg .h b{color:var(--ink)}
+.msg p{margin:2px 0 6px}
+.msg button{min-height:36px;padding:4px 10px;font-size:14px}
+.msg.new{background:var(--note)}
+.typing{padding:10px 12px;color:var(--mute);font-size:14px}
+/* cycle and tasks */
+.cycle{display:flex;gap:4px;margin:0 0 12px;overflow-x:auto;padding-bottom:2px}
+.st{flex:1 0 118px;padding:7px 10px 7px 18px;background:var(--paper);border:1px solid var(--rule);font-size:13px;line-height:1.25;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%)}
+.st:first-child{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.st b{display:block;font-size:14px}
+.st.done{background:var(--soft);color:var(--mute)}
+.st.now{background:var(--green);color:#fff}
+.st.later{opacity:.7}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.tasks button{text-align:left;line-height:1.2;font-size:14px;padding:8px 10px}
+.tasks button small{display:block;font-weight:400;color:var(--mute);margin-top:2px}
+.tasks button[aria-current=true]{background:var(--brass);border-color:var(--brass);color:#1c1405}
+.tasks button[aria-current=true] small{color:#3b2a08}
+.tasks button.fin{border-color:var(--ok)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:14px;align-items:start}
+.work.nodesk{grid-template-columns:minmax(0,1fr)}
+.work.nodesk .desk{display:none}
+@media(max-width:1180px){.work{grid-template-columns:minmax(0,1fr)}.desk{order:-1}}
+.pane{display:none}.pane.on{display:block}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+.brief{margin:0 0 12px;max-width:72ch}
+.scroll{overflow-x:auto}
+.card{border:1px solid var(--rule);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--paper)}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px;align-items:end}
+.lbl{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 auto}
+.fb{border-radius:10px;margin-top:10px;font-weight:600}
+.fb.ok,.fb.bad{padding:10px 12px}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--red)}
+.fb .why{display:block;font-weight:400;color:var(--ink);margin-top:4px}
+.hintrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hintrow button{border-style:dashed;min-height:38px;font-size:14px}
+.hint{background:var(--note);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}
+/* sort */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.acc{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--paper)}
+.acc .nm{font-weight:600;margin-bottom:6px}
+.acc .row{display:flex;gap:6px}.acc .row button{flex:1}
+.acc .tip{font-size:14px;margin-top:6px}
+/* ledgers */
+.t{font-family:"Source Serif 4",Georgia,serif;font-size:15px;width:100%;border-collapse:collapse;min-width:520px;table-layout:fixed}
+.t caption{font:600 17px "Source Serif 4",serif;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.t td,.t th{padding:3px 6px;vertical-align:bottom;border-bottom:1px solid var(--rule)}
+.t th{font-weight:600;text-align:right}.t th.l{text-align:left}
+.t td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.t td.mid{border-right:2px solid var(--ink)}
+.t tr.sum td.n{border-top:1px solid var(--ink);border-bottom:3px double var(--red);font-weight:600}
+.t tr.bal td{color:var(--green);font-weight:600}
+.ledger{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
+.mini{border:1px solid var(--rule);border-radius:10px;padding:6px 10px;background:var(--paper);font:15px "Source Serif 4",serif}
+.mini .h{font-weight:600;text-align:center;border-bottom:1px solid var(--ink);margin-bottom:3px}
+.mini .s{display:grid;grid-template-columns:1fr 1fr;font-variant-numeric:tabular-nums}
+.mini .s span:last-child{text-align:right;border-left:1px solid var(--ink)}
+.tb{font-family:"Source Serif 4",Georgia,serif;width:100%;border-collapse:collapse;font-size:15px;min-width:440px}
+.tb th{text-align:right;border-bottom:1px solid var(--ink);padding:4px 6px}.tb th:first-child{text-align:left}
+.tb td{padding:3px 6px;border-bottom:1px solid var(--rule)}
+.tb td.n{width:27%}
+.tb input{font:16px "Source Serif 4",serif;width:100%;padding:6px 8px;text-align:right;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);min-height:40px}
+.tb tr.sum td{font-weight:600;text-align:right;border-bottom:3px double var(--red);border-top:1px solid var(--ink)}
+.tb .m{font:14px "Public Sans";color:var(--red)}
+/* email */
+.email{border:1px solid var(--rule);border-radius:12px;background:var(--paper);margin-bottom:12px;overflow:hidden}
+.email .eh{padding:10px 14px;background:var(--soft);font-size:14px;line-height:1.6;border-bottom:1px solid var(--rule)}
+.email .eh b{display:inline-block;width:62px;color:var(--mute);font-weight:600}
+.email .eb{padding:12px 14px;font:15px/1.6 "Source Serif 4",serif}
+.email ol{margin:6px 0;padding-left:22px}
+.email .attach{display:inline-block;margin-top:6px;font:13px "Public Sans";border:1px solid var(--rule);border-radius:8px;padding:4px 8px;color:var(--mute)}
+.err{border-left:5px solid var(--brass)}
+.err .q{font-weight:600;margin-bottom:2px}
+.err .ben{font:italic 15px "Source Serif 4",serif;color:var(--mute)}
+.err .ask>div:first-child{grid-column:1/-1}
+.err.posted{border-left-color:var(--mute)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;margin:6px 0;cursor:pointer;min-height:44px;background:var(--paper)}
+.opt input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--green)}
+/* desk */
+.desk{position:sticky;top:70px}
+@media(max-width:1180px){.desk{position:static}}
+.fig{position:relative;height:180px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;font:600 14px "Source Serif 4",serif;text-align:center}
+.tot b{display:block;font-size:20px;white-space:nowrap}
+.verdict{margin:8px 0;text-align:center;font-weight:800}
+.verdict.vok{color:var(--ok)}.verdict.vbad{color:var(--red)}
+.calc{width:100%;border-collapse:collapse;font:14px "Source Serif 4",serif}
+.calc td{padding:3px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
+.calc td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;width:24%}
+.calc tr.hd td{font-weight:600;background:var(--soft)}
+.calc tr.ac td:first-child{padding-left:14px;color:var(--mute)}
+.calc tr.fin td{font-weight:600;border-top:1px solid var(--ink);border-bottom:3px double var(--red)}
+/* memo */
+.memohead{font:15px/1.5 "Source Serif 4",serif;border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:8px}
+.memo{font:16px/1.6 "Source Serif 4",serif;width:100%;min-height:150px;padding:12px;border-radius:10px;border:1px solid var(--rule);background:light-dark(#fffef8,#1a2620);color:var(--ink)}
+.pts{list-style:none;padding:0;margin:8px 0}
+.pts li{padding:6px 10px;border-radius:8px;margin:4px 0}
+/* goals drawer */
+#goals{position:fixed;inset:0 0 0 auto;width:min(520px,100%);background:var(--paper);z-index:12;box-shadow:-20px 0 40px #0004;transform:translateX(105%);transition:transform .25s;overflow:auto;padding:18px}
+#goals.on{transform:none}
+@media(prefers-reduced-motion:reduce){#goals{transition:none}}
+#goals h3{margin:16px 0 4px;font-size:18px}
+.goal{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin:6px 0}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:2px 8px;margin:4px 4px 0 0;background:var(--soft);color:var(--green)}
+.chip.done{background:var(--green);color:#fff}
+.supp{background:light-dark(#f4f1e8,#22201a);border-radius:10px;padding:10px 12px}
+.sm{font-size:13px;color:var(--mute)}
+/* ending */
+.bars div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 56px;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bars .tr{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.bars .tr i{display:block;height:100%;background:var(--green)}
+.bars .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.mrow{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule);cursor:pointer;background:var(--paper);width:100%;text-align:left;border-radius:0;border-left:0;border-right:0;border-top:0;font-weight:400;min-height:0}
+.mrow:hover{background:var(--soft)}
+.mrow .top1{display:flex;gap:6px;font-size:13px;color:var(--mute)}.mrow .top1 b{color:var(--ink);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow .top1 span{margin-left:auto;white-space:nowrap}
+.mrow .sj{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .pv{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow.unread .sj{font-weight:800}.mrow.unread .av{box-shadow:0 0 0 3px var(--brass)}
+.mrow.arrive{animation:arrive .6s ease-out}@keyframes arrive{from{transform:translateX(-30px);opacity:0;background:var(--note)}to{transform:none;opacity:1}}
+.cnt{background:#e6bf62;color:#1c1405;border-radius:20px;font-size:12px;font-weight:800;padding:1px 8px;margin-left:auto}
+#reader{position:fixed;inset:0;z-index:15;background:#0008;display:none;place-items:center;padding:16px}
+#reader.on{display:grid}
+#reader .box{background:var(--paper);border-radius:14px;width:min(720px,100%);max-height:90vh;overflow:auto;box-shadow:0 30px 60px #0006}
+#reader .eh{padding:14px 18px;background:var(--soft);font-size:14px;line-height:1.7}
+#reader .eh b{display:inline-block;width:70px;color:var(--mute);font-weight:600}
+#reader .eb{padding:16px 18px;font:16px/1.65 "Source Serif 4",serif}
+#reader .ft{display:flex;gap:8px;padding:0 18px 16px;flex-wrap:wrap}
+#toast{position:fixed;right:16px;top:66px;z-index:16;background:var(--deep);color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px #0005;transform:translateY(-140%);transition:transform .3s;max-width:320px;font-size:14px}
+#toast.on{transform:none}
+#sendAnim{position:fixed;inset:0;z-index:22;background:#0d2d22e6;display:none;place-items:center}
+#sendAnim.on{display:grid}
+.flight{position:relative;width:260px;height:220px}
+.sheet{position:absolute;left:55px;top:0;width:150px;height:190px;background:#fffef8;border-radius:6px;box-shadow:0 8px 20px #0004;padding:16px 14px;animation:fold 1.1s ease-in forwards}
+.sheet i{display:block;height:6px;background:#cfd8d3;border-radius:3px;margin:8px 0}
+@keyframes fold{70%{transform:translateY(60px) scale(.8)}100%{transform:translateY(95px) scale(.55);opacity:0}}
+.env{position:absolute;left:30px;top:110px;width:200px;opacity:0;animation:envin .3s .9s forwards,fly 1.1s 1.5s ease-in forwards}
+@keyframes envin{to{opacity:1}}
+@keyframes fly{30%{transform:translate(-10px,10px) rotate(-6deg)}100%{transform:translate(520px,-420px) rotate(18deg) scale(.4);opacity:0}}
+.sentTxt{position:absolute;left:0;right:0;bottom:-46px;text-align:center;color:#fff;font-weight:800;font-size:20px;opacity:0;animation:envin .4s 2.1s forwards}
+@media(prefers-reduced-motion:reduce){.sheet,.env,.sentTxt{animation:none;opacity:1}.sheet{display:none}}
+#end{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;overflow:auto}
+#end.on{display:block}
+.mailapp{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:0;min-height:calc(100% - 56px);max-width:1300px;margin:0 auto}
+@media(max-width:860px){.mailapp{grid-template-columns:minmax(0,1fr)}}
+.mlist{border-right:1px solid var(--rule);background:var(--paper)}
+.mlist h3{margin:0;padding:14px;font-size:16px;border-bottom:1px solid var(--rule)}
+.mread{padding:18px max(3vw,14px)}
+.letter{max-width:780px;margin:0 auto;background:var(--paper);border-radius:16px;overflow:hidden;border:1px solid var(--rule)}
+.letter .eh{padding:14px 20px;background:var(--soft);font-size:14px;line-height:1.7}.letter .eh b{display:inline-block;width:70px;color:var(--mute);font-weight:600}
+.letter .band2{padding:22px 24px 16px;color:#fff}
+.letter .band2 h2{font-size:clamp(28px,4.6vw,42px);margin:4px 0}
+.letter .in{padding:18px 24px 24px;font:16px/1.65 "Source Serif 4",serif}
+.letter .in .ui{font-family:"Public Sans",sans-serif}
+.art{display:block;width:100%;height:auto;border-radius:12px;margin:10px 0 14px}
+.empty{color:var(--mute);text-align:center;padding:60px 20px}
+.tbar{border:2px dashed var(--brass);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:var(--note)}
+.tbar .lbl{margin-bottom:6px}
+.tbar .hintrow{margin-top:4px}.tbar button{border-style:solid;min-height:38px;font-size:14px}
+.auto{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border:2px dashed var(--brass);border-radius:10px;padding:6px 10px;margin-bottom:12px;background:var(--note);font-size:14px;font-weight:600}
+.auto button{min-height:34px;padding:4px 10px;font-size:13px}
+.tasks button.lockd{opacity:.5;border-style:dashed}
+.mtab{display:flex;gap:6px;margin:12px 0 4px}.mtab button{flex:1;border-color:#1d5c45;background:#fff;color:#14251d}.mtab button.sel{background:#1d5c45;color:#fff}
+
+.tag{background:#e6bf62;color:#1c1405;border-radius:20px;font-size:12px;font-weight:800;padding:2px 8px;white-space:nowrap}
+textarea.res{width:100%;min-height:120px;font:14px/1.5 "Public Sans";padding:10px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.teacher{display:none}.teacher.on{display:block}
+@media(max-width:600px){.t,.tb{font-size:13px}.bars div{grid-template-columns:minmax(0,1fr) 70px 46px}}
+</style>
+</head>
+<body>
+<div id="login">
+<div class="badge"><div class="strap"></div><div class="in">
+<div class="photo" id="ph">?</div>
+<p style="margin:0;font-weight:600;color:#1d5c45">Lumen Stationery</p>
+<h1>Staff pass</h1>
+<p>Role: Accounting assistant (on probation)<br>Reports to: Ms Chan, accountant</p>
+<div class="mtab" id="mtab"><button type="button" class="sel" data-m="student">Student</button><button type="button" data-m="teacher">Teacher</button></div>
+
+<label for="nm">Your name</label><input id="nm" maxlength="24" autocomplete="off" placeholder="Type your name">
+<label for="seed">Staff number (from your teacher)</label><input id="seed" inputmode="numeric" maxlength="6" value="1">
+<p style="font-size:14px">Thursday 30 April 2026, month-end. Kelly needs the April books checked today: the bank reviews her loan on Friday.</p>
+<button class="primary" id="clockIn" type="button" style="width:100%;margin-top:6px">Clock in</button>
+</div></div>
+</div>
+
+<header class="bar">
+<div class="logo">Lumen <span>Back Office</span></div>
+<div class="who" id="who"></div><span class="tag" id="modeTag" hidden>Teacher mode</span>
+<button id="goalBtn" type="button">Learning goals</button>
+<div class="clock" id="clock">Thu 30 Apr 9:00</div>
+</header>
+
+<div class="shell">
+<aside class="win inbox"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Inbox<span class="cnt" id="unread" hidden>0</span></div><div class="bd" id="inbox"></div></aside>
+
+<main>
+<div class="tbar" id="tbar" hidden><span class="lbl">Teacher controls</span>
+<div class="hintrow"><button type="button" data-play="A">Play through to ending A</button><button type="button" data-play="B">Play through to ending B</button><button type="button" data-play="C">Play through to ending C</button><button type="button" id="keyBtn">Answer key</button></div>
+<p class="sm" style="margin:6px 0 0">Every task is open. Use the one-click bar at the top of each task to answer it all right, all wrong or at random.</p></div>
+<div class="cycle" id="cycle" aria-label="Accounting cycle"></div>
+<div class="tasks" id="tasks"></div>
+<div class="work nodesk" id="work">
+<div>
+
+<section class="pane win" id="p1"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 1. Sort the account files</div><div class="bd">
+<h2>Which side does each balance sit on?</h2>
+<p class="brief">Ms Chan files every account under its usual balance. Tap <b>Dr</b> or <b>Cr</b>. Watch the tricky ones.</p>
+<div class="cards" id="sortCards"></div>
+<div id="sortFb"></div>
+</div></section>
+
+<section class="pane win" id="p2"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 2. Close the ledger</div><div class="bd">
+<h2>Balance off four accounts</h2>
+<p class="brief">Find each balance c/d at 30 April and say where the balance b/d goes on 1 May.</p>
+<div id="tAccts"></div>
+</div></section>
+
+<section class="pane win" id="p3"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 3. Prepare the trial balance</div><div class="bd">
+<h2>Prepare the April trial balance</h2>
+<p class="brief">Each box shows an account's two side totals. Work out the balance and type it in the debit or credit column. The scale weighs your columns as you type.</p>
+<div class="ledger" id="miniLedger"></div>
+<div class="card">
+<label for="tbHead" class="lbl">Heading</label>
+<select id="tbHead"><option value="">Choose the heading</option><option value="a">Lumen Stationery: Trial Balance as at 30 April 2026</option><option value="b">Lumen Stationery: Trial Balance for the month ended 30 April 2026</option></select>
+<div class="scroll" style="margin-top:10px"><table class="tb" id="tb"><thead><tr><th>Account</th><th>Dr ($)</th><th>Cr ($)</th></tr></thead><tbody></tbody></table></div>
+<div class="hintrow"><button class="primary" id="tbCheck" type="button" style="border-style:solid">Send to Ms Chan</button><button id="tbClear" type="button" style="border-style:solid">Clear</button></div>
+<div id="tbFb"></div>
+<div id="tbHints"></div>
+</div>
+</div></section>
+
+<section class="pane win" id="p4"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 4. Check Ben's work</div><div class="bd">
+<div class="email" id="benMail"></div>
+<h2>Will the trial balance catch it?</h2>
+<p class="brief">Ms Chan has checked Ben's notes against the source documents. For each mistake: predict, name the error, then post it. The errors pile up on the scale.</p>
+<div id="errCards"></div>
+<div class="card" id="sixBox">
+<p style="margin-top:0"><b>Ms Chan:</b> "Before you move on, tick the errors a trial balance <b>cannot</b> reveal."</p>
+<div id="sixOpts"></div>
+<button class="primary" id="sixCheck" type="button">Check</button>
+<div id="sixFb"></div>
+</div>
+<div class="card">
+<p style="margin-top:0"><b>Try your own.</b> Pick any April transaction and break it your way. It joins the pile on the scale.</p>
+<div class="ask">
+<div><label class="lbl" for="bTx">Transaction</label><select id="bTx"></select></div>
+<div><label class="lbl" for="bHow">Mistake</label><select id="bHow"><option value="omit">Leave it out completely</option><option value="onlyDr">Post the debit only</option><option value="onlyCr">Post the credit only</option><option value="swap">Swap debit and credit</option><option value="bothDr">Debit both accounts</option><option value="wrongAcc">Debit the wrong account</option><option value="amtBoth">Wrong amount in both accounts</option><option value="amtCr">Wrong amount on the credit side only</option></select></div>
+<div id="bAccWrap"><label class="lbl" for="bAcc">Wrong account</label><select id="bAcc"></select></div>
+<div id="bAmtWrap"><label class="lbl" for="bAmt">Wrong amount ($)</label><input class="num" id="bAmt" inputmode="numeric"></div>
+</div>
+<div class="hintrow"><button class="primary" id="bGo" type="button" style="border-style:solid">Post my error</button></div>
+<div id="bFb"></div>
+</div>
+</div></section>
+
+<section class="pane win" id="p5"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 5. The TB does not agree</div><div class="bd">
+<div class="email" id="mayMail"></div>
+<h2>Find what could cause the difference</h2>
+<div class="card"><p style="margin-top:0" id="chQ"></p><div id="chOpts"></div><button class="primary" id="chCheck" type="button">Reply to Ms Chan</button><div id="chFb"></div><div id="chH"></div></div>
+<div class="card"><p style="margin-top:0"><b>Ms Chan's quick questions</b></p><div id="exitQs"></div><button class="primary" id="exitCheck" type="button">Check</button><div id="exitFb"></div></div>
+</div></section>
+
+<section class="pane win" id="p6"><div class="tt"><div class="dots"><i></i><i></i><i></i></div>Task 6. Memo to Kelly</div><div class="bd">
+<div class="email" id="kellyMail"></div>
+<p class="brief">Reply in two to four sentences. Tell Kelly what the trial balance can show, and what it cannot.</p>
+<div class="memohead" id="memoHead"></div>
+<label for="memo" class="lbl">Your memo</label>
+<textarea class="memo" id="memo" placeholder="Dear Kelly,"></textarea>
+<div class="hintrow"><button class="primary" id="send" type="button" style="border-style:solid">Send to Kelly</button></div>
+<div id="memoH"></div>
+<div id="memoFb"></div>
+<div id="memoMark" style="display:none">
+<p style="margin:14px 0 4px"><b>Ms Chan's checklist</b> <span class="sm">(the system looks for these ideas in your memo)</span></p>
+<ul class="pts" id="pts"></ul>
+<details><summary style="cursor:pointer;font-weight:600">Ms Chan's model reply</summary>
+<p style="font-family:'Source Serif 4',serif">Dear Kelly, the trial balance agrees: the total of the debit balances equals the total of the credit balances. This shows the double entries are arithmetically correct, and it gives Ms Chan a list of balances for preparing the financial statements. It does not prove the books are free of errors. For example, if a whole transaction is left out (an error of omission) or a cheque is posted to the wrong customer (an error of commission), the trial balance still agrees.</p></details>
+</div>
+
+</div></section>
+
+<section class="teacher win" id="teacher"><div class="tt">Teacher key</div><div class="bd" id="tKey"></div></section>
+</div>
+
+<div class="desk card" id="desk">
+<div class="lbl" id="scTitle">Trial balance</div>
+<div class="fig"><svg id="sv" role="img" aria-label="Balance scale comparing total debits and total credits"></svg></div>
+<div class="tot"><div>Total debits<b id="tDr"></b></div><div>Total credits<b id="tCr"></b></div></div>
+<div class="verdict" id="verd"></div>
+<div id="calcBox"><div class="lbl">How the totals moved</div><table class="calc" id="calc"></table>
+<button id="reset" type="button" style="width:100%;margin-top:10px">Undo all errors</button></div>
+</div>
+</div>
+</main>
+</div>
+
+<div id="goals" role="dialog" aria-label="Learning goals">
+<div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0">Learning goals</h2><button id="goalX" type="button" style="margin-left:auto">Close</button></div>
+<h3>C&amp;A 1(c) Introduction to Accounting</h3>
+<p class="sm" style="margin:0">Compulsory part, Business Management strand</p>
+<div class="goal"><b>Trial balance.</b> Explain the functions and limitations of a trial balance.<div><span class="chip" data-g="4">Task 4</span><span class="chip" data-g="5">Task 5</span><span class="chip" data-g="6">Task 6</span></div></div>
+<div class="goal"><b>Trial balance.</b> Prepare a trial balance.<div><span class="chip" data-g="1">Task 1</span><span class="chip" data-g="3">Task 3</span></div></div>
+<h3>C&amp;A 2(a) Financial Accounting</h3>
+<p class="sm" style="margin:0">Elective part, Accounting strand</p>
+<div class="goal"><b>Purpose and role of accounting.</b> Describe the procedures of the accounting cycle.<div><span class="chip" data-g="cy">Cycle strip on every task</span></div></div>
+<div class="goal"><b>Trial balance.</b> Explain the functions and limitations of a trial balance.<div><span class="chip" data-g="4">Task 4</span><span class="chip" data-g="5">Task 5</span><span class="chip" data-g="6">Task 6</span></div></div>
+<div class="goal"><b>Trial balance.</b> Balance off accounts and prepare a trial balance.<div><span class="chip" data-g="1">Task 1</span><span class="chip" data-g="2">Task 2</span><span class="chip" data-g="3">Task 3</span></div></div>
+<h3>EDB Supplementary Notes (Accounting strand)</h3>
+<div class="supp"><p style="margin:0 0 6px"><b>Accounting cycle:</b> books of original entry, ledger, trial balance, end-of-period adjustments, financial statements.</p><p style="margin:0"><b>Trial balance:</b> no supplementary note is given.</p></div>
+<p class="sm">A chip turns green when you finish its task.</p>
+</div>
+
+<div id="reader" role="dialog" aria-label="Email"><div class="box"><div class="eh" id="rdH"></div><div class="eb" id="rdB"></div><div class="ft" id="rdF"></div></div></div>
+<div id="toast" role="status"></div>
+<div id="sendAnim" aria-hidden="true"><div class="flight"><div class="sheet"><i style="width:60%"></i><i></i><i></i><i style="width:80%"></i><i></i><i style="width:50%"></i></div>
+<svg class="env" viewBox="0 0 200 130"><rect x="2" y="2" width="196" height="126" rx="8" fill="#f3ead6" stroke="#a8761c" stroke-width="3"/><path d="M2 10 L100 78 L198 10" fill="none" stroke="#a8761c" stroke-width="3"/><path d="M2 128 L80 62 M198 128 L120 62" stroke="#d8c7a0" stroke-width="3"/><circle cx="100" cy="80" r="13" fill="#b3261e"/></svg>
+<div class="sentTxt">Sent to Kelly Ho</div></div></div>
+<div id="end" role="dialog" aria-label="End of shift mail"><header class="bar"><div class="logo">Lumen <span>Mail</span></div><div class="clock">Thu 30 Apr 18:02</div></header>
+<div class="mailapp"><div class="mlist"><h3>Inbox</h3><div id="endList"></div></div><div class="mread" id="endRead"><div class="empty">New mail is arriving...</div></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const f=n=>Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=x=>+String(x).replace(/[,$\s]/g,'')||0;
+const NAMES={cap:'Capital',bank:'Bank',cash:'Cash',equip:'Equipment',van:'Motor van',pur:'Purchases',sales:'Sales',retIn:'Returns inwards',retOut:'Returns outwards',dragon:'Dragon Paper Co',wing:'Wing Fat School',mei:'Mei Ling Books',rent:'Rent',wages:'Wages',discA:'Discounts allowed',discR:'Discounts received',draw:'Drawings',loan:'Bank loan'};
+const ORDER=Object.keys(NAMES);
+
+/* ---------- ledger model ---------- */
+let M,TX,P0,SEED=1;
+const rng=seed=>{let s=(seed*16807)%2147483647||7;return()=>(s=s*16807%2147483647)/2147483647};
+function build(seed){const R=rng(seed+11),r=(a,b,st)=>a+Math.floor(R()*((b-a)/st+1))*st,rd=(x,st)=>Math.round(x/st)*st,m={};
+ m.cap=r(60000,90000,1000);m.equip=r(15000,25000,500);m.pur=r(15000,22000,100);m.cs=r(8000,11000,10);m.crs=r(10000,14000,100);m.retIn=r(300,900,50);m.mei=r(1500,3000,100);m.rent=r(5000,7000,500);
+ m.retOut=r(400,900,50);m.loan=r(15000,25000,1000);m.payD=rd((m.pur-m.retOut)*0.8,100);m.discR=r(200,400,10);m.payW=rd((m.crs-m.retIn)*0.7,100);m.discA=r(100,300,10);m.draw=r(1000,2000,100);m.wages=r(2500,3500,100);
+ m.contra=rd(m.cs+m.mei-m.draw-m.wages-r(500,1200,100),100);m.od=r(3000,9000,100);m.van=m.cap-m.equip-m.rent-m.payD+m.payW+m.loan+m.contra+m.od;M=m;
+ TX=[['t1','1 Apr','Kelly paid her capital into the bank','bank','cap',m.cap],['t2','2 Apr','Bought equipment by cheque','equip','bank',m.equip],['t3','3 Apr','Bought goods on credit from Dragon Paper Co','pur','dragon',m.pur],['t4','5 Apr','Cash sales','cash','sales',m.cs],['t5','6 Apr','Sold goods on credit to Wing Fat School','wing','sales',m.crs],['t6','8 Apr','Wing Fat School returned goods','retIn','wing',m.retIn],['t7','9 Apr','Sold goods on credit to Mei Ling Books','mei','sales',m.mei],['t8','10 Apr','Paid rent by cheque','rent','bank',m.rent],['t9','12 Apr','Returned goods to Dragon Paper Co','dragon','retOut',m.retOut],['t10','14 Apr','Received a bank loan','bank','loan',m.loan],['t11','15 Apr','Paid Dragon Paper Co by cheque','dragon','bank',m.payD],['t12','15 Apr','Discount received from Dragon Paper Co','dragon','discR',m.discR],['t13','18 Apr','Wing Fat School paid by cheque','bank','wing',m.payW],['t14','18 Apr','Discount allowed to Wing Fat School','discA','wing',m.discA],['t15','20 Apr','Mei Ling Books paid in cash','cash','mei',m.mei],['t16','22 Apr','Kelly took cash for her own use','draw','cash',m.draw],['t17','25 Apr','Paid wages in cash','wages','cash',m.wages],['t18','27 Apr','Paid cash into the bank','bank','cash',m.contra],['t19','29 Apr','Bought a motor van by cheque','van','bank',m.van]].map(([id,d,txt,dr,cr,amt])=>({id,d,txt,dr,cr,amt}));
+ P0=post({});const t=tbOf(bal(P0));if(t.dr!==t.cr)console.error('ledger does not balance')}
+function post(over,extra=[]){const P=[];for(const t of TX){if(over[t.id])P.push(...over[t.id]);else P.push({a:t.dr,s:'D',v:t.amt},{a:t.cr,s:'C',v:t.amt})}return P.concat(extra)}
+const bal=P=>{const B={};ORDER.forEach(k=>B[k]=0);P.forEach(p=>B[p.a]+=p.s==='D'?p.v:-p.v);return B};
+const tbOf=B=>{let dr=0,cr=0;for(const k in B){if(B[k]>0)dr+=B[k];else cr-=B[k]}return{dr,cr}};
+const sides=a=>{let D=0,C=0;TX.forEach(t=>{if(t.dr===a)D+=t.amt;if(t.cr===a)C+=t.amt});return{D,C}};
+function transpose(n){const s=String(n).split('');for(let i=0;i<s.length-1;i++){if(s[i]!==s[i+1]&&!(i===0&&s[1]==='0')){[s[i],s[i+1]]=[s[i+1],s[i]];return+s.join('')}}return n+90}
+
+/* ---------- state, clock, inbox ---------- */
+let name='',minutes=9*60,done={},S={},cur=1;
+const tick=a=>{minutes+=a;const h=Math.floor(minutes/60),mm=String(minutes%60).padStart(2,'0');$('#clock').textContent=`Thu 30 Apr ${h}:${mm}`};
+const now=()=>$('#clock').textContent.slice(11);
+const PEOPLE={chan:['Ms Chan','Accountant','#1d5c45','MC'],kelly:['Kelly Ho','Owner','#a8761c','KH'],ben:['Ben Lau','Part-time bookkeeper','#6b4a8a','BL'],sys:['Lumen system','','#5a6e63','LS']};
+let MAILS=[],MODE='student';const strip=h=>h.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.toggle('on',false),2600)}
+function say(who,html,open,delay=900,subj){setTimeout(()=>{const[n]=PEOPLE[who];const m={id:MAILS.length,who,html,open,subj:subj||strip(html).slice(0,46),time:now(),read:false};MAILS.unshift(m);renderInbox(m.id);toast('New email from '+n+': '+m.subj)},delay)}
+function renderInbox(newId){$('#inbox').innerHTML=MAILS.map(m=>{const[n,r,c,i]=PEOPLE[m.who];return`<button type="button" class="mrow${m.read?'':' unread'}${m.id===newId?' arrive':''}" data-mail="${m.id}"><span class="av" style="background:${c}">${i}</span><span><span class="top1"><b>${n}</b><span>${m.time}</span></span><span class="sj" style="display:block">${m.subj}</span><span class="pv" style="display:block">${strip(m.html).slice(0,70)}</span></span></button>`}).join('');
+ const u=MAILS.filter(m=>!m.read).length;$('#unread').hidden=!u;$('#unread').textContent=u}
+function openMail(id){const m=MAILS.find(x=>x.id===id);if(!m)return;m.read=true;const[n,r]=PEOPLE[m.who];
+ $('#rdH').innerHTML=`<b>From</b>${n}${r?', '+r:''}<br><b>To</b>${esc(name||'Accounting assistant')}<br><b>Subject</b>${m.subj}<br><b>Time</b>Thu 30 Apr ${m.time}`;$('#rdB').innerHTML=m.html;
+ $('#rdF').innerHTML=(m.open?`<button class="primary" type="button" data-open="${m.open}">Open task ${m.open}</button>`:'')+'<button type="button" id="rdX">Close</button>';$('#reader').classList.add('on');renderInbox()}
+$('#inbox').addEventListener('click',e=>{const b=e.target.closest('[data-mail]');if(b)openMail(+b.dataset.mail)});
+$('#reader').addEventListener('click',e=>{if(e.target.id==='rdX'||e.target.id==='reader')$('#reader').classList.toggle('on',false);const b=e.target.closest('[data-open]');if(b){$('#reader').classList.toggle('on',false);go(+b.dataset.open)}});
+const MB={};
+function mail(id,from,to,subj,body,att){MB[id.slice(1).replace('Mail','')]=body+(att?`<div class="attach">Attachment: ${att}</div>`:'');$(id).innerHTML=`<div class="eh"><b>From</b>${from}<br><b>To</b>${to}<br><b>Subject</b>${subj}</div><div class="eb">${body}${att?`<div class="attach">Attachment: ${att}</div>`:''}</div>`}
+
+/* ---------- cycle strip, tasks, navigation ---------- */
+const CY=[['Books of original entry','Journals, cash book'],['Ledger','Accounts'],['Trial balance','Total Dr = total Cr?'],['Adjustments','End of period'],['Financial statements','IS and SOFP']];
+const CYAT={1:1,2:1,3:2,4:2,5:2,6:2};
+const cycle=t=>{const at=CYAT[t];$('#cycle').innerHTML=CY.map(([a,b],i)=>`<div class="st ${i<at?'done':i===at?'now':'later'}"><b>${a}</b>${i<at?'Done by Ben':i===at?'You are here':i===3?'Ms Chan, next week':b}</div>`).join('')};
+const TASKS=[[1,'Sort the files','Usual balances'],[2,'Close the ledger','Balance off'],[3,'Prepare the TB','For Ms Chan'],[4,"Check Ben's work",'Errors and the scale'],[5,'TB does not agree',"May's problem"],[6,'Memo to Kelly','What a TB proves']];
+const locked=n=>MODE==='student'&&n>1&&!done[n-1];
+const tasks=()=>{$('#tasks').innerHTML=TASKS.map(([n,a,b])=>`<button type="button" data-t="${n}" class="${done[n]?'fin':''}${locked(n)?' lockd':''}" aria-current="${n===cur}">${done[n]?'Done. ':locked(n)?'Locked. ':''}Task ${n}. ${a}<small>${b}</small></button>`).join('')};
+$('#tasks').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)go(+b.dataset.t)});
+function go(n){if(locked(n)){toast(`Finish Task ${n-1} first.`);return}cur=n;$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p'+n));tasks();cycle(n);$('#work').classList.toggle('nodesk',n<3||n>5);$('#calcBox').style.display=n===4?'':'none';
+ if(n===3){const{d,c}=l3tot();setScale(d,c,'Your trial balance')}else if(n===4)scale4();else if(n===5){const t=tbOf(bal(P0));setScale(t.dr+2*M.discR,t.cr,'Draft trial balance, 31 May 2026')}
+ if(innerWidth<960)$('#work').scrollIntoView({block:'start'})}
+const SUBJ={1:'Next: close the ledger',2:'Next: the trial balance',3:'Your trial balance',4:'Sorry about April'};
+function finish(n,msg){if(done[n])return;done[n]=1;tick(20);tasks();$$(`.chip[data-g="${n}"]`).forEach(c=>c.classList.add('done'));
+ if(n===5){say('kelly',MB.kelly,6,900,'So the books are right?');return}
+ if(msg)say(msg.w||'chan',msg.text,msg.open,900,SUBJ[n]);
+ if(n===3)say('ben',MB.ben,4,2600,'April posting done');
+ if(n===4)say('chan',MB.may,5,2600,'May trial balance does not agree')}
+
+/* ---------- hints and segmented buttons ---------- */
+const hintUI=(id,h1,h2)=>`<div class="hintrow"><button type="button" data-h="${id}" data-l="1">Ask Ms Chan for a hint</button><button type="button" data-h="${id}" data-l="2" disabled>Show me the steps</button></div><div id="hb_${id}"></div><template id="h1_${id}">${h1}</template><template id="h2_${id}">${h2}</template>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const id=b.dataset.h,l=b.dataset.l,d=document.createElement('div');d.className='hint';
+ d.innerHTML=`<b>Ms Chan:</b> ${$(`#h${l}_${id}`).innerHTML}`;$('#hb_'+id).append(d);b.disabled=true;S.hints=(S.hints||0)+1;if(l==='1')document.querySelector(`[data-h="${id}"][data-l="2"]`).disabled=false;tick(2)});
+const seg={};
+document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const g=b.parentElement;seg[g.dataset.q]=b.dataset.v;[...g.children].forEach(x=>x.classList.toggle('sel',x===b))});
+const fb=(el,ok,head,why)=>{el.className='fb '+(ok?'ok':'bad');el.innerHTML=head+(why?`<span class="why">${why}</span>`:'')};
+
+/* ---------- Task 1 sort ---------- */
+const SORT=[['Capital','C','Capital is what the business owes Kelly.'],['Drawings','D','Drawings reduce capital, so they sit on the opposite side to capital.'],['Bank overdraft','C','An overdraft is money owed to the bank: a liability.'],['Accumulated depreciation','C','It reduces an asset, so it sits opposite to the asset.'],['Allowance for doubtful accounts','C','It reduces trade receivables, so it is a credit balance.'],['Returns inwards','D','Goods come back from customers. It reduces sales, so debit.'],['Returns outwards','C','Goods go back to suppliers. It reduces purchases, so credit.'],['Discounts allowed','D','A discount Lumen gives away is an expense.'],['Discounts received','C','A discount Lumen receives is income.'],['Carriage inwards','D','An expense.'],['Trade receivables','D','Customers owe Lumen money: an asset.'],['Bank loan','C','A liability.']];
+function renderSort(){S.sort={};$('#sortCards').innerHTML=SORT.map(([n],i)=>`<div class="acc" id="sc${i}"><div class="nm">${n}</div><div class="row"><button type="button" data-s="${i}" data-v="D">Dr</button><button type="button" data-s="${i}" data-v="C">Cr</button></div><div class="tip" id="st${i}"></div></div>`).join('');$('#sortFb').innerHTML=''}
+$('#sortCards').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s,ok=b.dataset.v===SORT[i][1];if(S.sort[i]===undefined)S.sort[i]=ok;
+ $('#sc'+i).className='acc '+(ok?'ok':'bad');$$(`#sc${i} button`).forEach(x=>x.classList.toggle('sel',x===b));$('#st'+i).textContent=ok?'':SORT[i][2];
+ if(Object.keys(S.sort).length===SORT.length&&$$('#sortCards .acc.ok').length===SORT.length){const r=Object.values(S.sort).filter(Boolean).length;fb($('#sortFb'),true,`All filed. Right first time: ${r} of ${SORT.length}.`);
+  finish(1,{text:'Files sorted, thanks. Now close the ledger accounts I flagged: Bank, Dragon Paper, Wing Fat and Mei Ling.',open:2})}});
+
+/* ---------- Task 2 balance off ---------- */
+const TL=['bank','dragon','wing','mei'];
+function tRows(a,show){const L=[],R=[];TX.forEach(t=>{if(t.dr===a)L.push([t.d,NAMES[t.cr],t.amt]);if(t.cr===a)R.push([t.d,NAMES[t.dr],t.amt])});
+ const{D,C}=sides(a),tot=Math.max(D,C),b=Math.abs(D-C),left=D<C;if(show&&b)(left?L:R).push(['30 Apr','Balance c/d',b]);
+ const n=Math.max(L.length,R.length),cell=(x,mid)=>x?`<td>${x[0]}</td><td>${x[1]}</td><td class="n${mid?' mid':''}">${f(x[2])}</td>`:`<td></td><td></td><td class="n${mid?' mid':''}"></td>`;
+ let h='';for(let i=0;i<n;i++)h+=`<tr>${cell(L[i],1)}${cell(R[i])}</tr>`;
+ if(show){h+=`<tr class="sum"><td></td><td></td><td class="n mid">${f(tot)}</td><td></td><td></td><td class="n">${f(tot)}</td></tr>`;
+  if(b){const bd=`<td>1 May</td><td>Balance b/d</td><td class="n">${f(b)}</td>`;h+=`<tr class="bal">${left?'<td></td><td></td><td class="n mid"></td>'+bd:bd.replace('class="n"','class="n mid"')+'<td></td><td></td><td class="n"></td>'}</tr>`}}
+ return`<table class="t"><caption>${NAMES[a]}</caption><colgroup><col style="width:11%"><col style="width:25%"><col style="width:14%"><col style="width:11%"><col style="width:25%"><col style="width:14%"></colgroup><thead><tr><th class="l">2026</th><th></th><th>$</th><th class="l">2026</th><th></th><th>$</th></tr></thead><tbody>${h}</tbody></table>`}
+function renderT2(){S.t2={};$('#tAccts').innerHTML=TL.map(a=>{const{D,C}=sides(a);return`<div class="card" id="T_${a}"><div class="scroll" id="tt_${a}">${tRows(a,false)}</div>
+ <div class="ask"><div><label class="lbl" for="cd_${a}">Balance c/d ($)</label><input class="num" id="cd_${a}" inputmode="numeric" placeholder="0 if none"></div>
+ <div><span class="lbl">c/d goes on the</span><div class="seg" data-q="cs_${a}"><button type="button" data-v="D">Dr side</button><button type="button" data-v="C">Cr side</button><button type="button" data-v="N">No c/d</button></div></div>
+ <div><span class="lbl">b/d on 1 May goes on the</span><div class="seg" data-q="bs_${a}"><button type="button" data-v="D">Dr side</button><button type="button" data-v="C">Cr side</button><button type="button" data-v="N">No b/d</button></div></div>
+ <div><button class="primary" type="button" data-chk="${a}">Check</button></div></div><div id="tf_${a}"></div>
+ ${hintUI('t2'+a,'Add up each side first. Which side is smaller?',D===C?`Debit side $${f(D)}, credit side $${f(C)}. They are equal, so nothing is carried down. Just total and rule off both sides.`:`Debit side $${f(D)}, credit side $${f(C)}. The difference, $${f(Math.abs(D-C))}, goes on the ${D<C?'debit':'credit'} side as c/d. On 1 May it comes back on the ${D<C?'credit':'debit'} side as b/d.`)}</div>`}).join('')}
+$('#tAccts').addEventListener('click',e=>{const b=e.target.closest('[data-chk]');if(!b)return;const a=b.dataset.chk,{D,C}=sides(a),bb=Math.abs(D-C),cdS=bb===0?'N':D<C?'D':'C',bdS=bb===0?'N':cdS==='D'?'C':'D';
+ const inp=$('#cd_'+a),v=num(inp.value),cs=seg['cs_'+a],bs=seg['bs_'+a],el=$('#tf_'+a);let h='',w='';
+ if(v!==bb){h='The amount is not right.';w=(v===D||v===C)?'That is a side total. Balance c/d is the difference between the two sides.':bb===0?'Look again: are the two sides different at all?':'Take the smaller side total from the larger.'}
+ else if(cs!==cdS){h='Check where c/d goes.';w=!cs?'Choose an option.':bb===0?'Both sides are already equal, so there is nothing to carry down.':'c/d goes on the smaller side so that both sides total the same.'}
+ else if(bs!==bdS){h='Check where b/d goes.';w=!bs?'Choose an option.':bb===0?'No c/d means no b/d. The account is simply closed.':'b/d opens the next period on the opposite side to c/d.'}
+ inp.className='num '+(v===bb?'ok':'bad');if(S.t2[a]===undefined)S.t2[a]=!h;if(h){fb(el,false,h,w);return}
+ $('#tt_'+a).innerHTML=tRows(a,true);
+ fb(el,true,'Correct.',{bank:`Bank has a credit balance of $${f(bb)}: Lumen is overdrawn.`,dragon:`Lumen still owes Dragon Paper Co $${f(bb)}: a credit balance.`,wing:`Wing Fat School still owes $${f(bb)}: a debit balance.`,mei:'Mei Ling Books has paid in full. Zero balance, so it will not appear in the trial balance.'}[a]);
+ if(TL.every(x=>$('#tf_'+x).classList.contains('ok')))finish(2,{text:'Ledger closed. Please list every balance in a trial balance and send it to me.',open:3})});
+
+/* ---------- Task 3 prepare TB ---------- */
+function renderT3(){S.t3=null;$('#miniLedger').innerHTML=ORDER.map(a=>{const{D,C}=sides(a);return`<div class="mini"><div class="h">${NAMES[a]}</div><div class="s"><span>Dr $${f(D)}</span><span>Cr $${f(C)}</span></div></div>`}).join('');
+ $('#tb tbody').innerHTML=ORDER.map(a=>`<tr><td>${NAMES[a]}<div class="m" id="m_${a}"></div></td><td class="n"><input id="d_${a}" inputmode="numeric" aria-label="${NAMES[a]} debit"></td><td class="n"><input id="c_${a}" inputmode="numeric" aria-label="${NAMES[a]} credit"></td></tr>`).join('')+'<tr class="sum"><td style="text-align:left">Total</td><td id="sD">0</td><td id="sC">0</td></tr>';
+ $('#tbFb').innerHTML='';$('#tbHead').value='';$('#tbHints').innerHTML=hintUI('t3','Balance = the bigger side total minus the smaller one. It goes in the column of the bigger side. Leave out any account whose two sides are equal.',`Example: Bank has Dr $${f(sides('bank').D)} and Cr $${f(sides('bank').C)}. Credit side is bigger, so type $${f(Math.abs(sides('bank').D-sides('bank').C))} in the Cr column. The heading is "as at" because a trial balance lists balances on one date.`)}
+function l3tot(){let d=0,c=0;ORDER.forEach(a=>{d+=num($('#d_'+a).value);c+=num($('#c_'+a).value)});$('#sD').textContent=f(d);$('#sC').textContent=f(c);return{d,c}}
+$('#tb').addEventListener('input',()=>{const{d,c}=l3tot();setScale(d,c,'Your trial balance')});
+$('#tbClear').addEventListener('click',()=>{ORDER.forEach(a=>{$('#d_'+a).value='';$('#c_'+a).value='';$('#d_'+a).className=$('#c_'+a).className='';$('#m_'+a).textContent=''});setScale(0,0,'Your trial balance')});
+$('#tbCheck').addEventListener('click',()=>{const B=bal(P0);let right=0;
+ ORDER.forEach(a=>{const di=$('#d_'+a),ci=$('#c_'+a),dv=num(di.value),cv=num(ci.value),b=B[a],{D,C}=sides(a),want=b>0?[b,0]:[0,-b];let m='';
+  if(dv===want[0]&&cv===want[1]){di.className=ci.className='ok';right++}
+  else{di.className=ci.className='bad';
+   if(b===0)m='Zero balance: leave it out.';else if(!dv&&!cv)m='Missing.';else if((dv&&[D,C].includes(dv))||(cv&&[D,C].includes(cv)))m='That is a side total, not the balance.';
+   else if(dv===Math.abs(b)||cv===Math.abs(b))m=a==='bank'?'Bank is overdrawn, so its balance is a credit.':'Right amount, wrong column.';else m='Check the amount.'}
+  $('#m_'+a).textContent=m});
+ const hOk=$('#tbHead').value==='a',all=right===ORDER.length&&hOk;if(S.t3===null)S.t3=(right+(hOk?1:0))/(ORDER.length+1);
+ if(all){fb($('#tbFb'),true,`Ms Chan: "Every line is right. It agrees at $${f(tbOf(B).dr)}."`);finish(3,{text:"Your trial balance agrees. But Ben has just emailed me some notes about April. Can you check whether the trial balance would catch his mistakes?",open:4})}
+ else fb($('#tbFb'),false,`Ms Chan: "${right} of ${ORDER.length} lines are right. Please fix the red ones."`,hOk?'':'Heading: a trial balance lists balances on one date, so it is "as at".')});
+
+/* ---------- Task 4 Ben's errors ---------- */
+const TYPES=['Error of omission','Error of commission','Error of principle','Error of original entry','Complete reversal of entries','Compensating errors','Single entry (one side only)','Two debits, no credit','Transposition on one side only'];
+let ERR=[],applied=[],own=null;
+function makeErr(){const m=M,T=transpose(m.cs),r10=m.rent/10;
+ ERR=[
+ {ben:`Wages: couldn't find the slip, so I haven't entered it yet.`,q:`Wages of $${f(m.wages)} paid in cash were not recorded at all.`,o:{t17:[]},type:0,h:`Wages (Dr) is $${f(m.wages)} too low. Cash (Dr) is $${f(m.wages)} too high, because the money never left the cash book. Both changes are on the debit side: one minus, one plus.`},
+ {ben:`Wing Fat's cheque: put it under Mei Ling Books. They're both customers anyway.`,q:`The cheque of $${f(m.payW)} from Wing Fat School was credited to Mei Ling Books.`,o:{t13:[{a:'bank',s:'D',v:m.payW},{a:'mei',s:'C',v:m.payW}]},type:1,h:`Wing Fat (Dr) is $${f(m.payW)} too high. Mei Ling now has a credit balance of $${f(m.payW)}. The credit is still there, just in the wrong customer.`},
+ {ben:`New equipment: booked to Purchases, since we bought it from a supplier.`,q:`The equipment bought for $${f(m.equip)} was debited to Purchases.`,o:{t2:[{a:'pur',s:'D',v:m.equip},{a:'bank',s:'C',v:m.equip}]},type:2,h:`Purchases (Dr) is $${f(m.equip)} too high and Equipment (Dr) is $${f(m.equip)} too low. An asset was treated as an expense.`},
+ {ben:`Rent: entered $${f(r10)} in both places. That's what I read on the receipt.`,q:`Rent of $${f(m.rent)} was entered as $${f(r10)} in both the cash book and the Rent account.`,o:{t8:[{a:'rent',s:'D',v:r10},{a:'bank',s:'C',v:r10}]},type:3,h:`The same wrong amount went in on both sides, so Rent (Dr) and Bank change by the same $${f(m.rent-r10)}.`},
+ {ben:`Returns to Dragon: debited Returns outwards, credited Dragon.`,q:`Goods of $${f(m.retOut)} returned to Dragon Paper Co were debited to Returns outwards and credited to Dragon Paper Co.`,o:{t9:[{a:'retOut',s:'D',v:m.retOut},{a:'dragon',s:'C',v:m.retOut}]},type:4,h:`Debit and credit swapped places. Both accounts move by $${f(2*m.retOut)}, but on the same credit side.`},
+ {ben:`Totals: I added up Sales and Wages by hand. Might be a little off.`,q:'The Sales account was overcast by $500 and the Wages account was also overcast by $500.',o:{},x:[{a:'sales',s:'C',v:500},{a:'wages',s:'D',v:500}],type:5,h:'Sales (Cr) is $500 too high. Wages (Dr) is $500 too high. One error cancels the other.'},
+ {ben:`Kelly's drawings: in the cash book. Didn't have time for the drawings account.`,q:`Cash drawings of $${f(m.draw)} were entered in the cash book only.`,o:{t16:[{a:'cash',s:'C',v:m.draw}]},type:6,h:`Cash (Dr) went down by $${f(m.draw)}, but Drawings (Dr) never went up. Only one side was posted.`},
+ {ben:`Discount allowed: debited Discounts allowed and Wing Fat.`,q:`The discount allowed of $${f(m.discA)} was debited to both Discounts allowed and Wing Fat School.`,o:{t14:[{a:'discA',s:'D',v:m.discA},{a:'wing',s:'D',v:m.discA}]},type:7,h:`Wing Fat should have been credited $${f(m.discA)}. It was debited instead, so the debit side gains $${f(2*m.discA)}.`},
+ {ben:`Cash sales: posted to Sales as $${f(T)}.`,q:`Cash sales of $${f(m.cs)} were posted to the Sales account as $${f(T)}.`,o:{t4:[{a:'cash',s:'D',v:m.cs},{a:'sales',s:'C',v:T}]},type:8,h:`Sales (Cr) is $${f(Math.abs(m.cs-T))} too ${T<m.cs?'low':'high'}. Cash is right. The difference is a multiple of 9.`}];}
+function renderT4(){makeErr();applied=[];own=null;S.t4={};S.six=null;
+ mail('#benMail','Ben Lau, part-time bookkeeper','Ms Chan; cc you','April posting done',`<p style="margin-top:0">Hi Ms Chan,</p><p>All of April is in the ledger now. A few notes so you know what I did:</p><ol>${ERR.map(e=>`<li>${e.ben}</li>`).join('')}</ol><p>Sorry it was a rush. The trial balance should be fine.<br>Ben</p>`,'April_notes.jpg');
+ $('#errCards').innerHTML=ERR.map((e,i)=>`<div class="card err" id="e${i}"><div class="ben">Ben's note ${i+1}: "${e.ben}"</div><div class="q">What actually happened: ${e.q}</div>
+ <div class="ask"><div><span class="lbl">On its own, this mistake makes the trial balance</span><div class="seg" data-q="p${i}"><button type="button" data-v="0">still agree</button><button type="button" data-v="D">have Dr bigger</button><button type="button" data-v="C">have Cr bigger</button></div></div>
+ <div><label class="lbl" for="pa${i}">By how much? ($)</label><input class="num" id="pa${i}" inputmode="numeric" placeholder="blank if it agrees"></div>
+ <div><label class="lbl" for="ty${i}">This is</label><select id="ty${i}"><option value="">Name the error</option>${TYPES.map((t,j)=>`<option value="${j}">${t}</option>`).join('')}</select></div>
+ <div><button class="primary" type="button" data-post="${i}">Post it</button></div></div><div id="r${i}"></div>
+ ${hintUI('t4'+i,'List the accounts involved. Which balance becomes too big or too small, and is it a debit or a credit balance?',e.h)}</div>`).join('');
+ $('#sixOpts').innerHTML=TYPES.map((n,i)=>`<label class="opt" id="so${i}"><input type="checkbox" data-v="${i<6?1:0}">${n}</label>`).join('');$('#sixFb').innerHTML='';
+ $('#bTx').innerHTML=TX.map((t,i)=>`<option value="${i}">${t.d}: ${t.txt} $${f(t.amt)}</option>`).join('');$('#bAcc').innerHTML=ORDER.map(a=>`<option value="${a}">${NAMES[a]}</option>`).join('');bShow();$('#bFb').innerHTML=''}
+$('#errCards').addEventListener('click',e=>{const b=e.target.closest('[data-post]');if(!b)return;const i=+b.dataset.post,E=ERR[i],el=$('#r'+i),pv=seg['p'+i],pa=num($('#pa'+i).value),ty=$('#ty'+i).value;
+ if(!pv||ty===''){fb(el,false,'Make your prediction and name the error first.');return}
+ const t=tbOf(bal(post(E.o,E.x||[]))),d=t.dr-t.cr,truth=d===0?'0':d>0?'D':'C',pOk=pv===truth&&(d===0||pa===Math.abs(d)),tOk=+ty===E.type;
+ if(!S.t4[i])S.t4[i]={p:pOk,t:tOk};if(!applied.includes(i))applied.push(i);$('#e'+i).classList.add('posted');tick(3);
+ fb(el,pOk&&tOk,`${pOk?'Prediction right.':'Prediction wrong.'} ${tOk?'Error named correctly.':'Wrong name: it is '+TYPES[E.type].toLowerCase()+'.'}`,(d===0?'On its own, it leaves the trial balance agreeing. A trial balance cannot reveal this error.':`On its own, it makes the ${d>0?'debit':'credit'} side bigger by $${f(Math.abs(d))}.`)+' The scale now shows every posted mistake together.');
+ scale4();check4()});
+$('#sixCheck').addEventListener('click',()=>{let ok=0;$$('#sixOpts input').forEach(c=>{const r=(c.checked?1:0)===+c.dataset.v;ok+=r;c.parentElement.className='opt '+(r?'ok':'bad')});const all=ok===TYPES.length;if(S.six===null)S.six=all?1:0;
+ fb($('#sixFb'),all,all?'Right: all six.':'Not yet.',all?'A trial balance only checks that total debits equal total credits.':'Look back at the cards where the scale did not move.');check4()});
+function check4(){if(Object.keys(S.t4).length===ERR.length&&$('#sixFb').classList.contains('ok'))finish(4,{w:'ben',text:"Ms Chan just told me about the mistakes. Sorry! I'll correct them tomorrow. At least the trial balance agreed for some of them... wait, is that a good thing?"})}
+function bShow(){const h=$('#bHow').value;$('#bAccWrap').style.display=h==='wrongAcc'?'':'none';$('#bAmtWrap').style.display=h.startsWith('amt')?'':'none'}
+$('#bHow').addEventListener('change',bShow);
+$('#bGo').addEventListener('click',()=>{const t=TX[+$('#bTx').value],h=$('#bHow').value,x=t.amt,w=num($('#bAmt').value),wa=$('#bAcc').value;
+ if(h.startsWith('amt')&&!w){fb($('#bFb'),false,'Type the wrong amount.');return}
+ const o={omit:[],onlyDr:[{a:t.dr,s:'D',v:x}],onlyCr:[{a:t.cr,s:'C',v:x}],swap:[{a:t.cr,s:'D',v:x},{a:t.dr,s:'C',v:x}],bothDr:[{a:t.dr,s:'D',v:x},{a:t.cr,s:'D',v:x}],wrongAcc:[{a:wa,s:'D',v:x},{a:t.cr,s:'C',v:x}],amtBoth:[{a:t.dr,s:'D',v:w},{a:t.cr,s:'C',v:w}],amtCr:[{a:t.dr,s:'D',v:x},{a:t.cr,s:'C',v:w}]}[h];
+ own={id:t.id,o,label:'Your error: '+$('#bHow').selectedOptions[0].text.toLowerCase()};const r=tbOf(bal(post({[t.id]:o}))),d=r.dr-r.cr;
+ fb($('#bFb'),d!==0,d===0?'On its own, your error leaves the scale level. The trial balance cannot see it.':`On its own, your error makes the ${d>0?'debit':'credit'} side bigger by $${f(Math.abs(d))}.`,'It has been added to the pile on the scale.');scale4()});
+$('#reset').addEventListener('click',()=>{applied=[];own=null;$$('.err').forEach(x=>x.classList.remove('posted'));scale4()});
+function steps(){const out=[{label:'Correct trial balance',B:bal(P0)}];let over={},extra=[];
+ applied.forEach(i=>{Object.assign(over,ERR[i].o);extra=extra.concat(ERR[i].x||[]);out.push({label:'Mistake '+(i+1),B:bal(post(over,extra))})});
+ if(own){over={...over,[own.id]:own.o};out.push({label:own.label,B:bal(post(over,extra))})}
+ out.forEach(s=>s.t=tbOf(s.B));return out}
+function scale4(){const st=steps(),L=st[st.length-1];setScale(L.t.dr,L.t.cr,applied.length||own?'Trial balance with the posted mistakes':'Correct trial balance, 30 April 2026');
+ let h=`<tr class="hd"><td></td><td class="n">Dr ($)</td><td class="n">Cr ($)</td></tr><tr><td>Correct trial balance</td><td class="n">${f(st[0].t.dr)}</td><td class="n">${f(st[0].t.cr)}</td></tr>`;
+ const sg=v=>v?(v>0?'+':'−')+f(Math.abs(v)):'0';
+ for(let k=1;k<st.length;k++){const p=st[k-1],c=st[k];h+=`<tr class="hd"><td colspan="3">${c.label}</td></tr>`;
+  ORDER.forEach(a=>{const db=c.B[a]-p.B[a];if(!db)return;const sideDr=(p.B[a]||c.B[a])>0;const col=sideDr?db:-db;
+   h+=`<tr class="ac"><td>${NAMES[a]} (${sideDr?'Dr':'Cr'}) ${col>0?'over':'under'}stated</td><td class="n">${sideDr?sg(col):''}</td><td class="n">${sideDr?'':sg(col)}</td></tr>`});
+  h+=`<tr><td>Change in totals</td><td class="n">${sg(c.t.dr-p.t.dr)}</td><td class="n">${sg(c.t.cr-p.t.cr)}</td></tr>`}
+ h+=`<tr class="fin"><td>Final totals</td><td class="n">${f(L.t.dr)}</td><td class="n">${f(L.t.cr)}</td></tr>`;$('#calc').innerHTML=h}
+
+/* ---------- Task 5 challenge ---------- */
+let CH=[];
+function renderT5(){const m=M,d2=2*m.discR,t=tbOf(bal(P0));S.ch=null;S.ex=null;
+ mail('#mayMail','Ms Chan','You','May trial balance does not agree',`<p style="margin-top:0">I tried Ben's draft trial balance for May. Debits are <b>$${f(t.dr+d2)}</b>, credits are <b>$${f(t.cr)}</b>. Ben says he made only <b>one</b> mistake. Which of these could explain a difference of $${f(d2)}? Tick every one that could.</p><p>Ms Chan</p>`);
+ CH=[[`Discounts received of $${f(m.discR)} were debited to the Discounts received account.`,1],[`Rent of $${f(d2)} was entered in the cash book but not posted to the Rent account.`,0],[`A cash sale of $${f(d2)} was credited to Sales but not entered in the cash book.`,0],[`A credit purchase of $${f(d2)} was debited to Purchases, but nothing was posted to the supplier's account.`,1],[`A cheque of $${f(d2)} paid to Dragon Paper Co was debited to Wing Fat School.`,0]];
+ const R=rng(SEED+5);CH=CH.map(c=>[R(),c]).sort((a,b)=>a[0]-b[0]).map(c=>c[1]);
+ $('#chQ').innerHTML=`Debit side bigger by <b>$${f(d2)}</b>. Tick all the errors that could cause this.`;
+ $('#chOpts').innerHTML=CH.map(([t,v],i)=>`<label class="opt"><input type="checkbox" data-v="${v}">${t}</label>`).join('');$('#chFb').innerHTML='';
+ $('#chH').innerHTML=hintUI('t5','For each error, ask: which side of the trial balance loses or gains, and by how much? It must be the debit side, by exactly $'+f(d2)+'.',`Posting $${f(m.discR)} on the wrong side moves that account by 2 x $${f(m.discR)} = $${f(d2)}. Posting only the debit of $${f(d2)} also adds $${f(d2)} to the debit side. An error that only puts a debit in the wrong account changes nothing.`);
+ const EX=[['A trial balance is',['a ledger account that is balanced off at the end of the period',0],['a list of ledger account balances at one date',1],['a statement that shows the profit for the period',0]],['A trial balance agrees. This proves that',['there are no errors in the books',0],['total debit balances equal total credit balances',1],['every transaction was posted to the right account',0]],['Which item should NOT appear in a trial balance?',['An account with a zero balance',1],['A bank overdraft',0],['Drawings',0]]];
+ $('#exitQs').innerHTML=EX.map(([q,...o],i)=>`<p style="margin:10px 0 4px"><b>${i+1}. ${q}</b></p>`+o.map(([t,v])=>`<label class="opt"><input type="radio" name="ex${i}" data-v="${v}">${t}</label>`).join('')).join('');$('#exitFb').innerHTML=''}
+$('#chCheck').addEventListener('click',()=>{let ok=0;$$('#chOpts input').forEach(c=>{const r=(c.checked?1:0)===+c.dataset.v;ok+=r;c.parentElement.className='opt '+(r?'ok':'bad')});const all=ok===CH.length;if(S.ch===null)S.ch=all?1:0;
+ fb($('#chFb'),all,all?'Ms Chan: "Exactly. Two different errors give the same difference."':'Ms Chan: "Not quite. Check the red ones."',all?'So the totals alone cannot tell us which error Ben made. We have to check the entries.':'');ch5()});
+$('#exitCheck').addEventListener('click',()=>{let ok=0;for(let i=0;i<3;i++){const s=document.querySelector(`input[name=ex${i}]:checked`);$$(`input[name=ex${i}]`).forEach(x=>x.parentElement.className='opt'+(x.checked?(x.dataset.v==='1'?' ok':' bad'):''));if(s&&s.dataset.v==='1')ok++}
+ if(S.ex===null)S.ex=ok/3;fb($('#exitFb'),ok===3,`${ok} of 3 correct.`);ch5()});
+function ch5(){if($('#chFb').classList.contains('ok')&&$('#exitFb').classList.contains('ok'))finish(5,{w:'kelly',text:"Hi, Kelly here. Ms Chan says your trial balance agrees. So the books are right and I can send them to the bank? Please reply in a short memo.",open:6})}
+
+/* ---------- Task 6 memo with judgement ---------- */
+const PTS=[['Total debits equal total credits (the trial balance agrees)',/(debit|dr)[^.]{0,60}(equal|same|match|agree)|(equal|same|match)[^.]{0,40}(credit|cr)\b|\bagree/i],['It checks the arithmetical accuracy of the double entry',/arithmetic|double[- ]?entr/i],['It gives a list of balances for preparing the financial statements',/financial statement|income statement|statement of financial position|balance sheet|prepar/i],['It does not prove the books are free of errors',/(not|n't|cannot|never)[^.]{0,50}(prove|mean|guarantee|show|detect|reveal|find|catch|sure|certain|free|correct|right|accurate)|still[^.]{0,30}error|error[^.]{0,40}(hidden|undetected|remain|exist)/i],['Names an error the trial balance cannot reveal',/omission|omit|left out|commission|wrong (customer|person|account)|principle|original entry|reversal|revers|compensat/i]];
+function renderT6(){S.memo=null;S.memoP=null;
+ mail('#kellyMail','Kelly Ho, owner','You','So the books are right?',`<p style="margin-top:0">Hi${name?' '+esc(name):''},</p><p>Ms Chan says the trial balance agrees. Does that mean the April books are right? I need to send them to the bank on Friday for the loan review.</p><p>Kelly</p>`);
+ $('#memoHead').innerHTML=`To: Kelly Ho<br>From: ${esc(name||'Accounting assistant')}, accounting assistant<br>Subject: Re: So the books are right?`;
+ $('#memo').value='';$('#memo').readOnly=false;$('#send').disabled=false;$('#memoMark').style.display='none';$('#memoFb').innerHTML='';
+ $('#memoH').innerHTML=hintUI('t6','Two sides: what the trial balance proves, and what it cannot prove. Kelly needs both before Friday.','1) Say that total debits equal total credits. 2) Say what that checks (the double entry arithmetic) and what it is used for (preparing the financial statements). 3) Say it does not prove there are no errors. 4) Give one example of an error it cannot reveal.')}
+$('#send').addEventListener('click',()=>{const t=$('#memo').value.trim();if(t.split(/\s+/).length<15){fb($('#memoFb'),false,'Kelly needs a little more.','Write at least two full sentences.');return}
+ const hit=PTS.map(([,re])=>re.test(t)),n=hit.filter(Boolean).length,lim=hit[3];S.memo=n/5;S.memoP=lim;
+ $('#send').disabled=true;$('#memo').readOnly=true;tick(10);$('#memoMark').style.display='';
+ $('#pts').innerHTML=PTS.map(([p],i)=>`<li class="${hit[i]?'ok':'bad'}">${hit[i]?'Found: ':'Missing: '}${p}</li>`).join('');
+ S.kline=lim&&n>=4?'full':lim?'part':'none';
+ fb($('#memoFb'),lim&&n>=4,'Memo sent.',`The system found ${n} of 5 points.`);
+ finish(6);playSend()});
+
+/* ---------- scale ---------- */
+const sv=$('#sv');let SC={dr:0,cr:0};
+function setScale(dr,cr,title){SC={dr,cr};$('#tDr').textContent='$'+f(dr);$('#tCr').textContent='$'+f(cr);$('#scTitle').textContent=title;const d=dr-cr,v=$('#verd');
+ if(!dr&&!cr){v.textContent='Nothing entered yet';v.className='verdict'}else if(d===0){v.textContent='Agrees';v.className='verdict vok'}else{v.textContent=(d>0?'Debit':'Credit')+' side bigger by $'+f(Math.abs(d));v.className='verdict vbad'}draw()}
+function draw(){const W=sv.clientWidth,H=sv.clientHeight;if(!W||!H)return;const d=SC.dr-SC.cr,big=Math.max(SC.dr,SC.cr,1),ang=d===0?0:Math.sign(-d)*Math.min(14,4+Math.abs(d)/big*400);
+ const cx=W/2,py=H*0.2,arm=Math.min(W*0.32,125),pan=Math.min(arm*0.5,52,W*0.17),r=ang*Math.PI/180,lx=cx-arm*Math.cos(r),ly=py-arm*Math.sin(r),rx=cx+arm*Math.cos(r),ry=py+arm*Math.sin(r),drop=H*0.36;
+ const P=(x,y,l,c)=>`<line x1="${x}" y1="${y}" x2="${x-pan*.8}" y2="${y+drop}" stroke="var(--mute)"/><line x1="${x}" y1="${y}" x2="${x+pan*.8}" y2="${y+drop}" stroke="var(--mute)"/><path d="M${x-pan} ${y+drop} Q${x} ${y+drop+pan*1.1} ${x+pan} ${y+drop}Z" fill="${c}"/><text x="${x}" y="${y+drop+pan*.42}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${l}</text>`;
+ sv.innerHTML=`<defs><linearGradient id="br" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e6bf62"/><stop offset="1" stop-color="#9c6c17"/></linearGradient></defs><path d="M${cx-46} ${H-6} L${cx+46} ${H-6} L${cx+30} ${H-18} L${cx-30} ${H-18}Z" fill="url(#br)"/><rect x="${cx-5}" y="${py}" width="10" height="${H-18-py}" fill="url(#br)"/><line x1="${lx}" y1="${ly}" x2="${rx}" y2="${ry}" stroke="url(#br)" stroke-width="7" stroke-linecap="round"/><circle cx="${cx}" cy="${py}" r="9" fill="#e6bf62" stroke="#9c6c17" stroke-width="2"/>${P(lx,ly,'Dr','var(--green)')}${P(rx,ry,'Cr','var(--red)')}`}
+const ro=new ResizeObserver(draw);ro.observe(sv);
+
+/* ---------- ending ---------- */
+function results(){const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+ const t1=done[1]?avg(Object.values(S.sort).map(Number)):0,t2=done[2]?avg(Object.values(S.t2).map(Number)):0,t3=done[3]?S.t3:0;
+ const t4=done[4]?(avg(Object.values(S.t4).map(x=>(x.p+x.t)/2))*0.8+S.six*0.2):0,t5=done[5]?(S.ch*0.5+S.ex*0.5):0,t6=done[6]?S.memo:0;
+ const rows=[['Task 1. Sort the files',t1],['Task 2. Close the ledger',t2],['Task 3. Prepare the TB',t3],["Task 4. Check Ben's work",t4],['Task 5. TB does not agree',t5],['Task 6. Memo to Kelly',t6]];
+ return{rows,overall:avg(rows.map(r=>r[1]))}}
+function rating(){const{rows,overall}=results(),pc=Math.round(overall*100);const k=pc>=80&&S.memoP?'A':pc>=50?'B':'C';return{rows,pc,k}}
+
+/* ---------- send animation and ending mail ---------- */
+function playSend(){const a=$('#sendAnim');a.classList.add('on');const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?900:2900;setTimeout(()=>{a.classList.toggle('on',false);showEnding()},ms)}
+const ART={
+A:`<svg class="art" viewBox="0 0 640 260" role="img" aria-label="A staff pass stamped confirmed on a desk, with an office key"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3f4e9"/><stop offset="1" stop-color="#b5dcc4"/></linearGradient><linearGradient id="gk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0cf78"/><stop offset="1" stop-color="#a8761c"/></linearGradient></defs>
+<rect width="640" height="260" fill="url(#ga)"/><rect x="40" y="28" width="170" height="150" rx="6" fill="#f4fbff" stroke="#1d5c45" stroke-width="4"/><path d="M125 28V178M40 103H210" stroke="#1d5c45" stroke-width="4"/><circle cx="170" cy="62" r="20" fill="#f2c94c"/>
+<rect x="0" y="200" width="640" height="60" fill="#8a5a2b"/><rect x="0" y="196" width="640" height="8" fill="#a8713a"/>
+<g transform="translate(300 38) rotate(-6)"><path d="M70 -40 L90 2 M130 -40 L110 2" stroke="#1d5c45" stroke-width="7"/><rect x="0" y="0" width="200" height="140" rx="12" fill="#fff" stroke="#1d5c45" stroke-width="3"/><rect x="0" y="0" width="200" height="30" rx="12" fill="#1d5c45"/><rect x="0" y="18" width="200" height="12" fill="#1d5c45"/>
+<text x="100" y="21" text-anchor="middle" font-family="Public Sans,sans-serif" font-size="12" font-weight="800" fill="#fff">LUMEN STATIONERY</text><rect x="14" y="44" width="52" height="62" rx="6" fill="#dfe9e3"/><circle cx="40" cy="66" r="12" fill="#9fbfae"/><path d="M20 106c4-18 36-18 40 0" fill="#9fbfae"/>
+<rect x="78" y="50" width="100" height="9" rx="4" fill="#cfd8d3"/><rect x="78" y="68" width="80" height="9" rx="4" fill="#e1e7e3"/>
+<g transform="translate(118 108) rotate(-12)"><rect x="-62" y="-17" width="124" height="34" rx="6" fill="none" stroke="#1b7a40" stroke-width="4"/><text x="0" y="7" text-anchor="middle" font-family="Public Sans,sans-serif" font-size="18" font-weight="800" fill="#1b7a40">CONFIRMED</text></g></g>
+<g transform="translate(520 214)"><circle cx="0" cy="0" r="16" fill="none" stroke="url(#gk)" stroke-width="8"/><rect x="14" y="-4" width="70" height="8" rx="3" fill="url(#gk)"/><rect x="64" y="4" width="8" height="12" fill="url(#gk)"/><rect x="76" y="4" width="8" height="8" fill="url(#gk)"/></g></svg>`,
+B:`<svg class="art" viewBox="0 0 640 260" role="img" aria-label="A May calendar with the probation review date circled and an hourglass"><defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff5dc"/><stop offset="1" stop-color="#f1dca6"/></linearGradient></defs>
+<rect width="640" height="260" fill="url(#gb)"/><rect x="0" y="210" width="640" height="50" fill="#8a5a2b"/><rect x="0" y="206" width="640" height="8" fill="#a8713a"/>
+<rect x="190" y="26" width="250" height="176" rx="10" fill="#fff" stroke="#a8761c" stroke-width="3"/><rect x="190" y="26" width="250" height="40" rx="10" fill="#a8761c"/><rect x="190" y="52" width="250" height="14" fill="#a8761c"/>
+<text x="315" y="53" text-anchor="middle" font-family="Public Sans,sans-serif" font-size="18" font-weight="800" fill="#fff">MAY 2026</text>
+${Array.from({length:35},(_,i)=>`<rect x="${202+(i%7)*33}" y="${76+Math.floor(i/7)*24}" width="27" height="18" rx="3" fill="${i<4?'#f6efe0':'#efe6d2'}"/>`).join('')}
+<ellipse cx="${202+4*33+13}" cy="${76+4*24+9}" rx="22" ry="15" fill="none" stroke="#b3261e" stroke-width="3"/>
+<g transform="translate(510 70)"><rect x="-34" y="0" width="68" height="8" rx="3" fill="#7a5414"/><rect x="-34" y="124" width="68" height="8" rx="3" fill="#7a5414"/><path d="M-26 8 L26 8 L4 66 L26 124 L-26 124 L-4 66Z" fill="#fdfaf2" stroke="#a8761c" stroke-width="3"/><path d="M-14 30 L14 30 L2 62 L-2 62Z" fill="#e0b04f"/><path d="M-20 122 L20 122 L0 96Z" fill="#e0b04f"/></g></svg>`,
+C:`<svg class="art" viewBox="0 0 640 260" role="img" aria-label="A bank building with the shop's accounts stamped returned"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde8e5"/><stop offset="1" stop-color="#f2c3bd"/></linearGradient></defs>
+<rect width="640" height="260" fill="url(#gc)"/><g fill="#e9e2dc" stroke="#7d6b60" stroke-width="2"><path d="M160 70 L320 20 L480 70Z"/><rect x="170" y="70" width="300" height="18"/>${[0,1,2,3,4].map(i=>`<rect x="${188+i*60}" y="88" width="24" height="100"/>`).join('')}<rect x="160" y="188" width="320" height="12"/><rect x="146" y="200" width="348" height="12"/></g>
+<text x="320" y="84" text-anchor="middle" font-family="Public Sans,sans-serif" font-size="13" font-weight="800" fill="#7d6b60">BANK</text>
+<rect x="0" y="212" width="640" height="48" fill="#b9a89c"/>
+<g transform="translate(250 120) rotate(-4)"><rect x="12" y="10" width="150" height="110" rx="4" fill="#f4f1ea" stroke="#9a8f86"/><rect x="0" y="0" width="150" height="110" rx="4" fill="#fff" stroke="#9a8f86"/>
+<text x="75" y="22" text-anchor="middle" font-family="Source Serif 4,serif" font-size="11" fill="#555">Lumen Stationery, April accounts</text>${[0,1,2,3,4].map(i=>`<rect x="16" y="${34+i*13}" width="${118-i*9}" height="6" rx="3" fill="#ddd"/>`).join('')}
+<g transform="translate(78 70) rotate(-16)"><rect x="-64" y="-18" width="128" height="36" rx="5" fill="none" stroke="#b3261e" stroke-width="4"/><text x="0" y="8" text-anchor="middle" font-family="Public Sans,sans-serif" font-size="19" font-weight="800" fill="#b3261e">RETURNED</text></g></g></svg>`};
+const END={A:['#1d5c45','Trusted with the books','Your probation: confirmed',"I waited for Ms Chan to correct Ben's mistakes, then sent the April accounts to the bank. The loan review on Friday went smoothly. I'm ending your probation early. From May, you will prepare the trial balance yourself."],
+ B:['#a8761c','Probation extended','Your probation: one more month',"The accounts reached the bank, but Ms Chan had to recheck part of your work first. I'm extending your probation by one month. Ms Chan has sent you a report on what to practise."],
+ C:['#b3261e','The bank sends the accounts back','The bank sent our accounts back',"The bank found errors in the April accounts and has postponed the loan review. That is a real setback for the shop. Ms Chan will take you through a training day before your next shift."]};
+let ENDM=[];
+function showEnding(){const{rows,pc,k}=rating(),[col,title,subj,story]=END[k];
+ const kl={full:'Thank you for your memo. It was clear: the trial balance agreeing is good news, but it does not prove the books are free of errors.',part:"Thank you for your memo. I understood that the trial balance doesn't prove everything, but I wasn't sure what it does prove, so Ms Chan had to explain it to me again.",none:k==='C'?'Your memo said the books were right, so I sent them straight to the bank.':'Your memo said the books were right, so I nearly sent them straight to the bank. Ms Chan stopped me just in time.'}[S.kline||'none'];
+ const weak=rows.filter(r=>r[1]<0.7).map(r=>r[0]),txt=`Lumen Back Office results\nName: ${name||'-'}\nStaff number: ${SEED}\nEnding: ${k} (${title})\nOverall: ${pc}%\n`+rows.map(([a,v])=>`${a}: ${Math.round(v*100)}%`).join('\n')+`\nHints used: ${S.hints||0}`;
+ ENDM=[{who:'kelly',subj,html:`<div class="band2" style="background:${col}"><div class="ui">Ending ${k} of 3</div><h2 class="ui">${title}</h2></div><div class="in"><p>Hi ${esc(name||'there')},</p><p>${kl}</p><p>${story}</p>${ART[k]}<p>Kelly</p></div>`},
+  {who:'chan',subj:'Your shift report',html:`<div class="in"><p>Hi ${esc(name||'there')}, here is how today went. Scores count answers right first time.</p><div class="bars ui">${rows.map(([a,v])=>`<div><span>${a}</span><span class="tr"><i style="width:${Math.round(v*100)}%"></i></span><span class="v">${Math.round(v*100)}%</span></div>`).join('')}</div>
+  <p class="ui"><b>Overall ${pc}%.</b> Hints used: ${S.hints||0}.${weak.length?' Practise next: '+weak.join('; ')+'.':''}</p>
+  <div class="ui"><label class="lbl" for="resTxt">Copy these results for your teacher</label><textarea class="res" id="resTxt" readonly>${esc(txt)}</textarea>
+  <div class="hintrow"><button type="button" id="copy" style="border-style:solid">Copy results</button><button class="primary" type="button" id="again" style="border-style:solid">Start a new shift</button><button type="button" id="back" style="border-style:solid">Back to my desk</button></div><div id="copyMsg"></div></div><p>Ms Chan</p></div>`}];
+ ENDM.forEach(m=>m.shown=false);$('#endList').innerHTML='';$('#endRead').innerHTML='<div class="empty">New mail is arriving...</div>';$('#end').classList.add('on');$('#end').scrollTop=0;
+ setTimeout(()=>{ENDM[0].shown=1;endList(0);toast('New email from Kelly Ho');$('#endRead').innerHTML='<div class="empty">You have new mail. Open Kelly\'s email.</div>'},800);
+ setTimeout(()=>{ENDM[1].shown=1;endList(1)},2000)}
+function endList(nw){$('#endList').innerHTML=ENDM.map((m,i)=>m.shown?`<button type="button" class="mrow${m.read?'':' unread'}${i===nw?' arrive':''}" data-em="${i}"><span class="av" style="background:${PEOPLE[m.who][2]}">${PEOPLE[m.who][3]}</span><span><span class="top1"><b>${PEOPLE[m.who][0]}</b><span>18:0${i+1}</span></span><span class="sj" style="display:block">${m.subj}</span><span class="pv" style="display:block">${strip(m.html).slice(0,60)}</span></span></button>`:'').join('')}
+$('#end').addEventListener('click',e=>{const r=e.target.closest('[data-em]');if(r){const i=+r.dataset.em,m=ENDM[i];m.read=true;endList();
+  $('#endRead').innerHTML=`<div class="letter"><div class="eh"><b>From</b>${PEOPLE[m.who][0]}, ${PEOPLE[m.who][1]}<br><b>To</b>${esc(name||'Accounting assistant')}<br><b>Subject</b>${m.subj}</div>${m.html}</div>`;if(innerWidth<860)$('#endRead').scrollIntoView()}
+ if(e.target.id==='back')$('#end').classList.toggle('on',false);if(e.target.id==='again')location.reload();
+ if(e.target.id==='copy')navigator.clipboard?.writeText($('#resTxt').value).then(()=>fb($('#copyMsg'),true,'Copied.'),()=>{$('#resTxt').select();fb($('#copyMsg'),false,'Select the text and copy it.')})});
+
+/* ---------- teacher key ---------- */
+function teacher(){const B=bal(P0),t=tbOf(B);
+ $('#tKey').innerHTML=`<p>Answers for staff number <b>${SEED}</b>.</p><div class="scroll"><table class="tb"><thead><tr><th>Account</th><th>Dr ($)</th><th>Cr ($)</th></tr></thead><tbody>${ORDER.filter(a=>B[a]).map(a=>`<tr><td>${NAMES[a]}</td><td style="text-align:right">${B[a]>0?f(B[a]):''}</td><td style="text-align:right">${B[a]<0?f(-B[a]):''}</td></tr>`).join('')}<tr class="sum"><td style="text-align:left">Total</td><td>${f(t.dr)}</td><td>${f(t.cr)}</td></tr></tbody></table></div>
+ <p><b>Task 4:</b> ${ERR.map((e,i)=>{const r=tbOf(bal(post(e.o,e.x||[]))),d=r.dr-r.cr;return`${i+1}) ${TYPES[e.type]}, ${d===0?'agrees':(d>0?'Dr':'Cr')+' bigger $'+f(Math.abs(d))}`}).join('; ')}.</p>
+ <p><b>Task 5:</b> Dr bigger by $${f(2*M.discR)}. Correct: discounts received debited; credit purchase posted to Purchases only. Quick questions: B, B, A.</p>
+ <p><b>Task 6:</b> the system looks for keywords on five points (agree, arithmetical accuracy, financial statements, does not prove no errors, names an error). Ending A needs 80% overall and the limitation point in the memo; ending B needs 50%.</p>`}
+
+/* ---------- teacher one-click answers ---------- */
+const clk=sel=>document.querySelector(sel)?.click();
+const setv=(id,v)=>{const el=$('#'+id);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))};
+const dec=m=>m==='right'?true:m==='wrong'?false:Math.random()<0.5;
+const MEMO={right:'Dear Kelly, the trial balance agrees, so the total debit balances equal the total credit balances. This checks the arithmetical accuracy of the double entry and gives a list of balances for preparing the financial statements. However, it does not prove the books are free of errors. For example, an error of omission would not be revealed.',
+ part:'Dear Kelly, the trial balance is useful but it does not prove the books are free of errors. Some mistakes can still be there even when it looks fine, so please be careful before Friday.',
+ wrong:'Dear Kelly, yes, the books are all right. The trial balance looks perfect, so everything is fine and you can send it to the bank on Friday.'};
+const AUTO={
+ 1:m=>SORT.forEach((c,i)=>{if($('#sc'+i).classList.contains('ok'))return;const ok=dec(m),w=c[1]==='C'?'D':'C';clk(`[data-s="${i}"][data-v="${ok?c[1]:w}"]`);if(!ok)clk(`[data-s="${i}"][data-v="${c[1]}"]`)}),
+ 2:m=>TL.forEach(a=>{if($('#tf_'+a).classList.contains('ok'))return;const{D,C}=sides(a),bb=Math.abs(D-C),cd=bb?(D<C?'D':'C'):'N',bd=bb?(cd==='D'?'C':'D'):'N';
+  const put=(v,x,y)=>{setv('cd_'+a,v);clk(`[data-q="cs_${a}"] [data-v="${x}"]`);clk(`[data-q="bs_${a}"] [data-v="${y}"]`);clk(`[data-chk="${a}"]`)};
+  if(!dec(m))put(Math.max(D,C),cd==='N'?'D':cd,cd==='N'?'D':cd);put(bb,cd,bd)}),
+ 3:m=>{if(done[3])return;const B=bal(P0);const fill=good=>ORDER.forEach(a=>{const b=B[a],{D,C}=sides(a),ok=good===true?true:good===false?false:dec('random');let d='',c='';
+   if(ok){if(b>0)d=b;else if(b<0)c=-b}else{if(b>0)c=b;else if(b<0)d=Math.max(D,C);else d=D||1}setv('d_'+a,d);setv('c_'+a,c)});
+  const first=m==='right'?true:m==='wrong'?false:null;fill(first);$('#tbHead').value=(first===true||(first===null&&dec('random')))?'a':'b';clk('#tbCheck');
+  if(!done[3]){fill(true);$('#tbHead').value='a';clk('#tbCheck')}},
+ 4:m=>{ERR.forEach((E,i)=>{if(S.t4[i])return;const t=tbOf(bal(post(E.o,E.x||[]))),d=t.dr-t.cr,truth=d===0?'0':d>0?'D':'C',okP=dec(m),okT=dec(m);
+   clk(`[data-q="p${i}"] [data-v="${okP?truth:(truth==='0'?'D':'0')}"]`);setv('pa'+i,okP&&d?Math.abs(d):(okP?'':'100'));$('#ty'+i).value=String(okT?E.type:(E.type+1)%9);clk(`[data-post="${i}"]`)});
+  if(!$('#sixFb').classList.contains('ok')){const box=$$('#sixOpts input');if(!dec(m)){box.forEach(c=>c.checked=true);clk('#sixCheck')}box.forEach(c=>c.checked=c.dataset.v==='1');clk('#sixCheck')}},
+ 5:m=>{const ch=$$('#chOpts input');if(!$('#chFb').classList.contains('ok')){if(!dec(m)){ch.forEach(c=>c.checked=true);clk('#chCheck')}ch.forEach(c=>c.checked=c.dataset.v==='1');clk('#chCheck')}
+  if(!$('#exitFb').classList.contains('ok')){for(let i=0;i<3;i++){const ok=dec(m);document.querySelector(`input[name=ex${i}][data-v="${ok?1:0}"]`).checked=true}clk('#exitCheck');
+   if(!$('#exitFb').classList.contains('ok')){for(let i=0;i<3;i++)document.querySelector(`input[name=ex${i}][data-v="1"]`).checked=true;clk('#exitCheck')}}},
+ 6:m=>{if(done[6])return;const k=m==='random'?['right','part','wrong'][Math.floor(Math.random()*3)]:m;setv('memo',MEMO[k]);clk('#send')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-auto]');if(b){const n=+b.dataset.auto;go(n);AUTO[n](b.dataset.mode);return}
+ const p=e.target.closest('[data-play]');if(p){const plan={A:['right','right','right','right','right','right'],B:['right','right','right','wrong','wrong','part'],C:['wrong','wrong','wrong','wrong','wrong','wrong']}[p.dataset.play];
+  for(let n=1;n<=6;n++){go(n);AUTO[n](plan[n-1])}}});
+function teacherUI(){$('#modeTag').hidden=false;$('#tbar').hidden=false;
+ for(let n=1;n<=6;n++){const bd=$(`#p${n} .bd`),d=document.createElement('div');d.className='auto';d.innerHTML=`One-click answers <button type="button" data-auto="${n}" data-mode="right">All correct</button><button type="button" data-auto="${n}" data-mode="wrong">All wrong first</button><button type="button" data-auto="${n}" data-mode="random">Random</button>`;bd.prepend(d)}
+ $('#keyBtn').addEventListener('click',()=>{const t=$('#teacher');t.classList.toggle('on');if(t.classList.contains('on'))t.scrollIntoView()})}
+
+/* ---------- goals drawer, login, boot ---------- */
+$('#goalBtn').addEventListener('click',()=>$('#goals').classList.add('on'));$('#goalX').addEventListener('click',()=>$('#goals').classList.toggle('on',false));
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#goals').classList.toggle('on',false);$('#reader').classList.toggle('on',false)}});
+$('#nm').addEventListener('input',e=>{$('#ph').textContent=(e.target.value.trim()[0]||'?').toUpperCase()});
+$('#mtab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;MODE=b.dataset.m;$$('#mtab button').forEach(x=>x.classList.toggle('sel',x===b));$('#clockIn').textContent=MODE==='teacher'?'Enter teacher mode':'Clock in'});
+function start(){
+ name=$('#nm').value.trim()||(MODE==='teacher'?'Teacher':'');SEED=Math.max(1,parseInt($('#seed').value)||1);try{localStorage.setItem('lumen-seed',SEED)}catch(e){}
+ build(SEED);renderSort();renderT2();renderT3();renderT4();renderT5();renderT6();teacher();if(MODE==='teacher')teacherUI();
+ $('#login').style.display='none';$('#who').textContent=(name||'New assistant')+', accounting assistant';$$('.chip[data-g=cy]').forEach(c=>c.classList.add('done'));
+ say('sys','Welcome to Lumen Back Office. Your tasks for today are listed above the work window. New emails appear here: tap one to read it.',0,200,'Welcome to Lumen Back Office');
+ say('kelly',`Welcome aboard${name?' '+esc(name):''}! The bank reviews our loan on Friday, so the April books must be right. Ms Chan will guide you through today.`,0,1300,'Welcome, and a busy Friday ahead');
+ say('chan','Morning! Month-end today. Ben, our part-time bookkeeper, has posted April into the ledger. Start by sorting the account files for me.',1,2600,'Today: start with the account files');go(1)}
+$('#clockIn').addEventListener('click',start);$('#nm').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+try{const s=localStorage.getItem('lumen-seed');if(s)$('#seed').value=s}catch(e){}
+}
+</script>
+</body>
+</html>
