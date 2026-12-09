@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production and Profit Simulator</title>
+<meta name="claude:search" content="An interactive classroom simulator for HKDSE BAFS cost accounting comparing marginal costing and absorption costing. Students predict, drag a production slider and watch two live income statements, a warehouse picture and a fixed-overhead bar change, then explain and check their understanding with instant-feedback questions. A predict-observe-explain lesson activity of about 12 minutes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, exact classroom tool; one finding at a time.
+   IDEA: a lemon-tea factory's warehouse ticket beside two ledger pages.
+   PICTURE: a cold room that fills with crates as output rises, and a $60,000 overhead bar split into "charged now" and "carried in inventory".
+   COLOUR and TYPE: tea brown ground bands, lemon accent, white paper; Archivo for the tool, Source Serif for the statements.
+   LAYOUT: step tabs, picture and slider on top, two statements side by side, stacking under 760px. */
+:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#17110b);--paper:light-dark(#ffffff,#211910);--ink:light-dark(#2a1a0c,#f6ecdc);--mute:light-dark(#6f5b47,#bba78f);--tea:light-dark(#5a3416,#c98a4b);--lemon:#f2c200;--lemonsoft:light-dark(#fff3b8,#4a3b07);--line:light-dark(#e6dccb,#3a2c1d);--ok:light-dark(#1f7a3d,#6fd394);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px)}
+.top{background:var(--tea);color:#fff8ea}
+.top h1{font-size:clamp(28px,4.2vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance;font-weight:800}
+.top p{margin:0;max-width:70ch;color:#f7e6cc}
+.wrap{max-width:1240px;margin:0 auto}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:14px}
+.facts span{white-space:nowrap}.facts b{color:var(--lemon)}
+nav.steps{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+nav.steps button{flex:1 1 140px}
+button{font:600 15px Archivo,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--tea);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--tea);color:#fff8ea}
+button[aria-current=step]{background:var(--lemon);border-color:var(--lemon);color:#2a1a0c}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--lemon);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.timer{margin-left:auto;font:800 20px Archivo;white-space:nowrap;align-self:center}
+section.stage{display:none}section.stage.on{display:block}
+h2{font-size:26px;line-height:1.15;margin:4px 0 10px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.opt{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer;min-height:44px}
+.opt input{width:20px;height:20px;accent-color:var(--tea)}
+.fb{font-weight:600;margin-top:8px;min-height:1.4em}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.sim{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:center}
+@media(max-width:760px){.sim{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fl{stroke-dasharray:14 8;animation:fl 1.2s linear infinite}@keyframes fl{to{stroke-dashoffset:-22}}@media(prefers-reduced-motion:reduce){.fl{animation:none}}
+.big{font:800 clamp(30px,5vw,46px)/1 Archivo;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--tea)}
+.ohbar{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:6px 0}
+.ohbar div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;transition:width .25s}
+.ch{background:var(--tea);color:#fff8ea}.ca{background:var(--lemon);color:#2a1a0c}
+@media(prefers-reduced-motion:reduce){.ohbar div{transition:none}}
+.stmt{font-family:"Source Serif 4",Georgia,serif;font-size:15px}
+.stmt h3{font:600 16px "Source Serif 4",serif;text-align:center;margin:0 0 8px;line-height:1.3}
+.stmt table{width:100%;border-collapse:collapse}
+.stmt td{padding:2px 4px;vertical-align:bottom}
+.stmt td.n{text-align:right;white-space:nowrap;width:24%}
+.stmt tr.in td:first-child{padding-left:16px}
+.stmt td.u{border-bottom:1px solid var(--ink)}.stmt td.uu{border-bottom:3px double var(--ink)}
+.stmt tr.b td{font-weight:600}
+.np{background:var(--lemonsoft)}
+.obs{width:100%;border-collapse:collapse;font-size:15px}
+.obs th,.obs td{border:1px solid var(--line);padding:6px;text-align:right}
+.obs th:first-child,.obs td:first-child{text-align:left}
+.obs input{width:100%;font:16px Archivo;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:right;min-height:40px}
+.obs input.ok{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok) inset}.obs input.bad{border-color:var(--bad)}
+textarea{width:100%;min-height:120px;font:16px/1.5 Archivo;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hint{background:var(--lemonsoft);border-radius:10px;padding:10px 14px;margin:10px 0}
+.model{display:none;border-left:4px solid var(--ok);padding:8px 14px;margin-top:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.small{font-size:13px;color:var(--mute)}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;margin-top:18px;align-items:stretch}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.datacard{background:#fffdf6;color:#1d130a;border-radius:14px;padding:16px 20px;font-family:"Source Serif 4",Georgia,serif}
+.datacard h3{font:700 19px "Source Serif 4",serif;text-align:center;margin:0 0 4px;padding-bottom:6px;border-bottom:2px solid #1d130a}
+.datacard table{width:100%;border-collapse:collapse;font-size:16px}
+.datacard td{padding:3px 4px}.datacard td.n{text-align:right;white-space:nowrap;width:28%}
+.datacard tr.hd td{font-weight:700;padding-top:10px}
+.datacard tr.sec td{font-style:italic;font-weight:700;padding-top:10px}
+.datacard tr.oi td{background:#ffe566;font-weight:700}
+.datacard tr.oi td:first-child{border-left:5px solid #c25a00}
+.datacard .oinote{font-size:13.5px;color:#7a3c00;max-width:none;margin:6px 0 0;font-family:Archivo,sans-serif}
+.oinote b{background:#ffe566;padding:0 4px;border-radius:4px}
+.art{position:relative;border-radius:14px;overflow:hidden;min-height:300px;background:#a9cfe0}
+.art>svg{position:absolute;inset:0;width:100%;height:100%}
+.flow{position:relative;aspect-ratio:1000/470;max-width:920px;margin:0 auto}.flow>svg{position:absolute;inset:0;width:100%;height:100%}
+.uct{width:100%;border-collapse:collapse;font-family:"Source Serif 4",Georgia,serif;font-size:15px}
+.uct th,.uct td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
+.uct th:first-child,.uct td:first-child{text-align:left}
+.uct tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:3px double var(--ink)}
+.uct td.fo{background:var(--lemonsoft);font-weight:700}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Why does producing more change profit?</h1>
+  <p>Lantau Lemon Tea Ltd bottles lemon tea at its factory in Tsing Yi. This month it will sell 15,000 bottles. You decide how many to produce, then compare marginal costing with absorption costing.</p>
+  <div class="hero">
+    <div class="datacard">
+      <h3>Lantau Lemon Tea Ltd: Data for this month</h3>
+      <table>
+        <tr class="hd"><td></td><td class="n">$</td></tr>
+        <tr><td>Selling price per bottle</td><td class="n">12</td></tr>
+        <tr><td>Variable production cost per bottle</td><td class="n">5</td></tr>
+        <tr><td>Variable selling cost per bottle sold</td><td class="n">1</td></tr>
+        <tr><td>Fixed production overhead (actual = budget)</td><td class="n">60,000</td></tr>
+        <tr><td>Fixed administrative and selling expenses</td><td class="n">20,000</td></tr>
+        <tr class="hd"><td></td><td class="n">Bottles</td></tr>
+        <tr><td>Budgeted output (to absorb fixed production overhead)</td><td class="n">20,000</td></tr>
+        <tr><td>Sales this month</td><td class="n">15,000</td></tr>
+        <tr class="oi"><td>Opening inventory on 1st day of the month</td><td class="n">5,000</td></tr>
+      </table>
+      <p class="oinote"><b>Don't forget the opening inventory!</b> These 5,000 bottles were made last month at the same unit costs as this month, so the weighted average cost per bottle does not change.</p>
+    </div>
+    <div class="art" role="img" aria-label="A bottle of Lantau lemon tea with lemon slices, in front of a blurred view of the Tsing Yi container port"><svg viewBox="0 0 480 340" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<filter id="blur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3.2"/></filter>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc3e3"/><stop offset=".7" stop-color="#f6dcae"/><stop offset="1" stop-color="#f3c98e"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7f9c"/><stop offset="1" stop-color="#1e4f66"/></linearGradient>
+<linearGradient id="tea" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a3a0c"/><stop offset=".45" stop-color="#c26a1c"/><stop offset=".7" stop-color="#e08a2c"/><stop offset="1" stop-color="#8a4210"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".25" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="lem" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff8c2"/><stop offset=".75" stop-color="#ffe14d"/><stop offset="1" stop-color="#e0b400"/></radialGradient>
+</defs>
+<g filter="url(#blur)">
+ <rect width="480" height="340" fill="url(#sky)"/>
+ <path d="M0 150 L60 112 L120 128 L175 96 L240 124 L300 104 L360 130 L420 110 L480 126 L480 190 L0 190Z" fill="#5f8a6a"/>
+ <path d="M0 165 L80 140 L160 158 L250 138 L330 160 L410 146 L480 158 L480 195 L0 195Z" fill="#46705a"/>
+ <g stroke="#e8eef2" stroke-width="2.4" fill="none" opacity=".9"><path d="M300 150 L300 92 M420 150 L420 92"/><path d="M230 140 Q300 92 300 92 Q360 140 420 92 Q460 125 490 138"/><path d="M220 150 L490 150" stroke-width="4"/></g>
+ <rect x="0" y="186" width="480" height="154" fill="url(#sea)"/>
+ <g>
+  <rect x="20" y="168" width="200" height="22" fill="#d9dde0"/>
+  <g><rect x="28" y="152" width="22" height="16" fill="#d2452f"/><rect x="52" y="152" width="22" height="16" fill="#2f7fb8"/><rect x="76" y="152" width="22" height="16" fill="#f0a020"/><rect x="100" y="152" width="22" height="16" fill="#3a9a5a"/><rect x="124" y="152" width="22" height="16" fill="#d2452f"/><rect x="40" y="136" width="22" height="16" fill="#f0a020"/><rect x="64" y="136" width="22" height="16" fill="#d2452f"/><rect x="88" y="136" width="22" height="16" fill="#2f7fb8"/><rect x="112" y="136" width="22" height="16" fill="#8a5bb0"/></g>
+  <g stroke="#e84a2a" stroke-width="5" fill="none"><path d="M160 168 L160 96 M196 168 L196 96 M150 100 L240 100 M196 100 L196 70"/></g>
+  <g stroke="#e84a2a" stroke-width="5" fill="none"><path d="M250 172 L250 104 M284 172 L284 104 M240 108 L330 108"/></g>
+ </g>
+ <path d="M300 214 L440 214 L425 236 L312 236Z" fill="#273b4a"/><g><rect x="318" y="198" width="18" height="16" fill="#d2452f"/><rect x="338" y="198" width="18" height="16" fill="#2f7fb8"/><rect x="358" y="198" width="18" height="16" fill="#f0a020"/><rect x="378" y="198" width="18" height="16" fill="#3a9a5a"/><rect x="398" y="194" width="18" height="20" fill="#f4f4f4"/></g>
+ <g stroke="#ffffff" stroke-opacity=".25" stroke-width="2"><path d="M20 260 H140 M200 280 H330 M60 305 H210 M290 318 H450"/></g>
+</g>
+<rect width="480" height="340" fill="#000" opacity=".08"/>
+<ellipse cx="240" cy="318" rx="92" ry="12" fill="#000" opacity=".28"/>
+<g>
+ <circle cx="140" cy="292" r="34" fill="url(#lem)" stroke="#e0b400" stroke-width="4"/>
+ <g stroke="#f6e9a8" stroke-width="3"><path d="M140 262 V322 M110 292 H170 M119 271 L161 313 M161 271 L119 313"/></g>
+ <circle cx="140" cy="292" r="6" fill="#fffbe0"/>
+ <path d="M196 74 h40 v-14 h8 v14 h0" fill="none"/>
+ <rect x="226" y="40" width="28" height="22" rx="4" fill="#f2c200" stroke="#a87e00" stroke-width="2"/>
+ <path d="M228 62 h24 v18 q0 10 14 22 q14 12 14 32 v164 q0 14 -14 14 h-52 q-14 0 -14 -14 v-164 q0 -20 14 -32 q14 -12 14 -22z" fill="url(#tea)" stroke="#5a2a08" stroke-width="2"/>
+ <path d="M200 160 h80 v86 h-80z" fill="#fffbe8"/>
+ <path d="M200 160 h80 v14 h-80z" fill="#f2c200"/>
+ <text x="240" y="196" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="15" fill="#5a3416">LANTAU</text>
+ <text x="240" y="214" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="600" font-size="11" fill="#5a3416">LEMON TEA</text>
+ <circle cx="240" cy="232" r="7" fill="url(#lem)" stroke="#e0b400" stroke-width="1.5"/>
+ <path d="M228 62 h24 v18 q0 10 14 22 q14 12 14 32 v164 q0 14 -14 14 h-52 q-14 0 -14 -14 v-164 q0 -20 14 -32 q14 -12 14 -22z" fill="url(#glass)"/>
+ <g fill="#fff" opacity=".55"><circle cx="212" cy="270" r="2.2"/><circle cx="268" cy="282" r="1.8"/><circle cx="218" cy="290" r="1.5"/><circle cx="262" cy="140" r="2"/><circle cx="214" cy="130" r="1.6"/></g>
+ <g transform="translate(318 300) rotate(-18)"><ellipse rx="34" ry="20" fill="#ffe14d" stroke="#d9a900" stroke-width="3"/><ellipse rx="10" ry="6" cx="-12" cy="-4" fill="#fff8c2" opacity=".7"/></g>
+</g>
+</svg>
+</div>
+  </div>
+  <p class="small" style="color:#f0dcbf;margin-top:10px">Fictional company for classroom use.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<nav class="steps" aria-label="Activity steps">
+  <button data-go="1" aria-current="step">1 Predict · 1 min</button>
+  <button data-go="2">2 Observe · 5 min</button>
+  <button data-go="3">3 Explain · 3 min</button>
+  <button data-go="4">4 Check · 3 min</button>
+  <span class="timer" id="timer" title="Time used">00:00</span>
+</nav>
+
+<section class="stage on" id="s1">
+  <h2>Step 1 · Predict</h2>
+  <div class="card">
+    <p>Sales stay at <b>15,000 bottles</b>. The factory raises production from <b>15,000</b> to <b>25,000</b> bottles. What will happen to net profit?</p>
+    <div class="grid2">
+      <fieldset class="card" style="border-style:dashed"><legend><b>Under marginal costing</b></legend>
+        <label class="opt"><input type="radio" name="pm" value="up"> It will rise</label>
+        <label class="opt"><input type="radio" name="pm" value="down"> It will fall</label>
+        <label class="opt"><input type="radio" name="pm" value="same"> It will not change</label>
+      </fieldset>
+      <fieldset class="card" style="border-style:dashed"><legend><b>Under absorption costing</b></legend>
+        <label class="opt"><input type="radio" name="pa" value="up"> It will rise</label>
+        <label class="opt"><input type="radio" name="pa" value="down"> It will fall</label>
+        <label class="opt"><input type="radio" name="pa" value="same"> It will not change</label>
+      </fieldset>
+    </div>
+    <div class="row"><button class="primary" id="lock">Lock my prediction</button></div>
+    <p class="fb" id="lockfb"></p>
+  </div>
+</section>
+
+<section class="stage" id="s2">
+  <h2>Step 2 · Observe</h2>
+  <div class="card sim">
+    <div>
+      <label for="prod"><b>Bottles produced this month</b></label>
+      <div class="big" id="prodv">15,000</div>
+      <input type="range" id="prod" min="10000" max="30000" step="1000" value="15000">
+      <p class="small">Sales are fixed at 15,000 bottles. Closing inventory = 5,000 + produced − 15,000.</p>
+
+    </div>
+    <div class="fig" aria-label="Warehouse picture showing closing inventory"><svg id="wh" role="img"></svg></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3 style="margin:0 0 6px;font-size:19px">A. How much does one bottle cost?</h3>
+    <p class="small" style="margin:0 0 8px">Fixed production overhead is shared out to each bottle using the predetermined overhead absorption rate (POAR).</p>
+    <div class="scroll"><table class="uct">
+      <tr><th>Cost per bottle</th><th>Marginal costing ($)</th><th>Absorption costing ($)</th></tr>
+      <tr><td>Variable production cost</td><td>5</td><td>5</td></tr>
+      <tr><td>Fixed production overhead absorbed<br><span class="small">POAR = $60,000 ÷ 20,000 budgeted bottles = $3 per bottle</span></td><td>–</td><td class="fo">3</td></tr>
+      <tr class="tot"><td>Product cost per bottle</td><td>5</td><td>8</td></tr>
+    </table></div>
+    <p class="small" style="margin:8px 0 0">Marginal costing treats the whole $60,000 as a period cost. Absorption costing puts $3 of it into every bottle produced.</p>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3 style="margin:0 0 6px;font-size:19px">B. Follow the fixed production overhead (absorption costing)</h3>
+    <div class="flow"><svg id="flow" viewBox="0 0 1000 470" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Flow of fixed production overhead into cost of goods sold and closing inventory"></svg></div>
+    <p id="ohtext" style="margin:8px 0 0;font-weight:600"></p>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card stmt"><h3>Income Statement (marginal costing)</h3><table id="tm"></table></div>
+    <div class="card stmt"><h3>Income Statement (absorption costing)</h3><table id="ta"></table></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <p><b>Task 2a.</b> Move the slider to each level and record the net profit. Type a loss with a minus sign, for example −5000.</p>
+    <div class="scroll"><table class="obs"><thead><tr><th>Bottles produced</th><th>Closing inventory</th><th>Marginal costing net profit ($)</th><th>Absorption costing net profit ($)</th></tr></thead><tbody id="obsb"></tbody></table></div>
+    <div class="row"><button id="chk">Check my table</button></div><p class="fb" id="chkfb"></p>
+    <p style="margin-top:16px"><b>Task 2b.</b> For every extra 1,000 bottles produced, absorption costing net profit changes by:</p>
+    <div id="q2b"></div><p class="fb" id="q2bfb"></p>
+  </div>
+</section>
+
+<section class="stage" id="s3">
+  <h2>Step 3 · Explain</h2>
+  <div class="card">
+    <p id="cmp"></p>
+    <div class="hint"><b>Hint.</b> Follow the $3 of fixed production overhead in each bottle (POAR = $60,000 ÷ 20,000). When a bottle is produced but not sold, where does its $3 go under each method?</div>
+    <label for="exp"><b>Explain in 2 to 3 sentences why the two methods report different profits when production is higher than sales.</b></label>
+    <p class="small">Sentence starters: "Under absorption costing, part of the fixed production overhead …"  "Under marginal costing, all of the $60,000 …"  "So when closing inventory rises …"</p>
+    <textarea id="exp" placeholder="Type your explanation here, then copy it to the class Padlet."></textarea>
+    <div class="row"><button class="primary" id="copy">Copy for Padlet</button><button id="showm">Check with the model answer</button></div>
+    <p class="fb" id="copyfb"></p>
+    <div class="model" id="model"><b>Model answer.</b> Under absorption costing, each bottle carries $3 of fixed production overhead, so the overhead of bottles not yet sold is carried forward in closing inventory instead of being charged this month. Under marginal costing, the whole $60,000 is a period cost charged this month. So when closing inventory rises, absorption costing reports a higher profit, by $3 for every extra bottle kept in inventory.</div>
+  </div>
+</section>
+
+<section class="stage" id="s4">
+  <h2>Step 4 · Check</h2>
+  <div class="card" id="quiz"></div>
+  <div class="card" style="margin-top:16px">
+    <p class="big" id="score" style="font-size:30px">Score: 0 / 3</p>
+    <div class="row"><button class="primary" id="copyall">Copy my results for the teacher</button></div>
+    <p class="fb" id="allfb"></p>
+  </div>
+</section>
+</div></main>
+
+<script>
+{
+const P=12,VC=5,VS=1,FPO=60000,BUD=20000,POAR=FPO/BUD,FAS=20000,SALES=15000,OPEN=5000,AC=VC+POAR;
+const f=n=>(n<0?'(':'')+Math.abs(Math.round(n)).toLocaleString('en-US')+(n<0?')':'');
+const $=id=>document.getElementById(id);
+const calc=prod=>{const close=OPEN+prod-SALES;const sales=SALES*P;const vcogs=(OPEN+prod-close)*VC;const vsell=SALES*VS;
+ const contr=sales-vcogs-vsell;const npm=contr-FPO-FAS;const cogs=(OPEN+prod-close)*AC;const adj=FPO-prod*POAR;const gp=sales-cogs-adj;const npa=gp-vsell-FAS;
+ return{prod,close,sales,vcogs,vsell,contr,npm,cogs,adj,gp,npa}};
+const st={pred:null,step:1,checked:false,q2b:null,quiz:{},start:Date.now()};
+
+// steps and timer
+const go=n=>{st.step=n;document.querySelectorAll('section.stage').forEach((s,i)=>s.classList.toggle('on',i+1===n));
+ document.querySelectorAll('nav.steps button').forEach(b=>{if(+b.dataset.go!==n)b.removeAttribute('aria-current');else b.setAttribute('aria-current','step')});
+ if(n===2)draw();if(n===3)compare();window.scrollTo({top:0,behavior:'smooth'})};
+document.querySelectorAll('nav.steps button').forEach(b=>b.addEventListener('click',()=>{if(+b.dataset.go>1&&!st.pred){$('lockfb').textContent='Lock your prediction first.';$('lockfb').className='fb bad';return}go(+b.dataset.go)}));
+setInterval(()=>{const s=Math.floor((Date.now()-st.start)/1000);$('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
+
+// step 1
+$('lock').addEventListener('click',()=>{const m=document.querySelector('input[name=pm]:checked'),a=document.querySelector('input[name=pa]:checked');
+ if(!m||!a){$('lockfb').textContent='Choose one answer for each method.';$('lockfb').className='fb bad';return}
+ st.pred={m:m.value,a:a.value};document.querySelectorAll('#s1 input').forEach(i=>i.disabled=true);
+ $('lockfb').textContent='Prediction locked. Now test it in Step 2.';$('lockfb').className='fb ok';setTimeout(()=>go(2),700)});
+
+// step 2 statements
+const row=(l,a,b,c='')=>`<tr class="${c}"><td>${l}</td><td class="n ${c.includes('ua')?'u':''}">${a}</td><td class="n ${c.includes('ub')?'u':''}${c.includes('uu')?' uu':''}">${b}</td></tr>`;
+const render=prod=>{const r=calc(prod);
+ $('prodv').textContent=prod.toLocaleString('en-US');
+ $('tm').innerHTML=row('','<b>$</b>','<b>$</b>')+row(`Sales (15,000 × $12)`,'',f(r.sales))+row('Less: Variable cost of goods sold','','')+
+  row(`Opening inventory (5,000 × $5)`,f(OPEN*VC),'','in')+row(`Add: Variable production cost (${prod.toLocaleString()} × $5)`,f(prod*VC),'','in ua')+
+  row(`Less: Closing inventory (${r.close.toLocaleString()} × $5)`,f(-r.close*VC),'','in ua')+row('',f(r.vcogs),'','in')+
+  row('Add: Variable selling expenses (15,000 × $1)',f(r.vsell),f(-(r.vcogs+r.vsell)),'in ua ub')+row('Contribution margin','',f(r.contr),'b')+
+  row('Less: Fixed production overhead',f(FPO),'')+row('Fixed administrative and selling expenses',f(FAS),f(-(FPO+FAS)),'in ua ub')+
+  row(r.npm<0?'Net loss':'Net profit','',f(r.npm),'b np uu');
+ const adjL=r.adj>0?'Add: Under-absorbed fixed production overhead':r.adj<0?'Less: Over-absorbed fixed production overhead':'Over-/under-absorbed overhead';
+ $('ta').innerHTML=row('','<b>$</b>','<b>$</b>')+row(`Sales (15,000 × $12)`,'',f(r.sales))+row('Less: Cost of goods sold','','')+
+  row(`Opening inventory (5,000 × $8)`,f(OPEN*AC),'','in')+row(`Add: Production cost (${prod.toLocaleString()} × $8)`,f(prod*AC),'','in ua')+
+  row(`Less: Closing inventory (${r.close.toLocaleString()} × $8)`,f(-r.close*AC),'','in ua')+row('',f(r.cogs),'','in')+
+  row(adjL,r.adj===0?'–':(r.adj<0?f(r.adj):f(r.adj)),f(-(r.cogs+r.adj)),'in ua ub')+row('Gross profit','',f(r.gp),'b')+
+  row('Less: Variable selling expenses (15,000 × $1)',f(r.vsell),'')+row('Fixed administrative and selling expenses',f(FAS),f(-(r.vsell+FAS)),'in ua ub')+
+  row(r.npa<0?'Net loss':'Net profit','',f(r.npa),'b np uu');
+ const carried=Math.max(0,r.close-OPEN)*POAR, released=Math.max(0,OPEN-r.close)*POAR;
+ $('ohtext').textContent=carried>0?`Inventory rises by ${(r.close-OPEN).toLocaleString()} bottles, so $${f(carried)} more fixed overhead is carried forward than was brought in. Absorption costing charges $${f(FPO-carried)} this month; marginal costing charges all $60,000.`:
+  released>0?`Inventory falls by ${(OPEN-r.close).toLocaleString()} bottles, so $${f(released)} of last month's fixed overhead is released into this month. Absorption costing charges $${f(FPO+released)} this month; marginal costing charges $60,000.`:'Inventory does not change, so both methods charge $60,000 of fixed production overhead this month.';
+ drawFlow(r);
+ draw()};
+// warehouse picture
+const draw=()=>{const s=$('wh');const W=s.clientWidth,H=s.clientHeight;if(!W)return;const r=calc(+$('prod').value);
+ const crates=Math.round(r.close/1000);const cols=5,cw=Math.min(54,(W-80)/cols),chh=cw*0.62,bx=(W-cols*cw)/2,by=H-30;
+ let g='';for(let i=0;i<crates;i++){const c=i%cols,rr=Math.floor(i/cols),x=bx+c*cw,y=by-(rr+1)*chh;
+  g+=`<g><rect x="${x+2}" y="${y+2}" width="${cw-4}" height="${chh-4}" rx="4" fill="${i<5?'#c98a4b':'#f2c200'}" stroke="#5a3416" stroke-width="1.5"/><rect x="${x+2}" y="${y+2}" width="${cw-4}" height="${(chh-4)*0.25}" rx="3" fill="#fff" opacity=".35"/></g>`}
+ s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ s.innerHTML=`<rect x="${bx-24}" y="34" width="${cols*cw+48}" height="${H-58}" rx="10" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/>
+ <polygon points="${bx-34},40 ${W/2},8 ${bx+cols*cw+34},40" fill="#5a3416" opacity=".85"/>
+ <rect x="${bx-24}" y="${H-30}" width="${cols*cw+48}" height="6" fill="#5a3416"/>${g}
+ <text x="${W/2}" y="${H-8}" text-anchor="middle" font-size="14" fill="currentColor">Closing inventory: ${r.close.toLocaleString()} bottles (1 crate = 1,000)</text>
+ ${r.close===0?`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="15" fill="currentColor">Warehouse empty</text>`:''}`;
+ s.style.color=getComputedStyle(document.body).color};
+
+const drawFlow=r=>{const s=$('flow');const ab=r.prod*POAR,op=OPEN*POAR,av=op+ab,cg=SALES*POAR,cl=r.close*POAR,adj=r.adj;
+ const k=v=>Math.max(4,v/90000*26);const tea='#5a3416',lem='#f2c200',ink='currentColor';
+ const box=(x,y,w,h,fill,t1,t2,t3,dark)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${fill}" stroke="${tea}" stroke-width="2"/>
+  <text x="${x+w/2}" y="${y+28}" text-anchor="middle" font-size="18" font-weight="700" fill="${dark?'#fff8ea':'#2a1a0c'}">${t1}</text>
+  <text x="${x+w/2}" y="${y+52}" text-anchor="middle" font-size="16" fill="${dark?'#fff8ea':'#2a1a0c'}">${t2}</text>
+  ${t3?`<text x="${x+w/2}" y="${y+76}" text-anchor="middle" font-size="20" font-weight="800" fill="${dark?'#ffe566':'#5a3416'}">${t3}</text>`:''}`;
+ const arrow=(x1,y1,x2,y2,w,c,lab,lx,ly)=>{const d=`M${x1} ${y1} C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2-14} ${y2}`;return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity=".8" stroke-linecap="round"/><path class="fl" d="${d}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.5"/>
+  <polygon points="${x2-16},${y2-Math.max(10,w/2+6)} ${x2+2},${y2} ${x2-16},${y2+Math.max(10,w/2+6)}" fill="${c}"/>
+  ${lab?`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="15" font-weight="600" fill="${ink}">${lab}</text>`:''}`};
+ const coins=(cx,cy)=>[0,1,2,3].map(i=>`<ellipse cx="${cx}" cy="${cy-i*9}" rx="22" ry="8" fill="${lem}" stroke="${tea}" stroke-width="2"/>`).join('')+`<text x="${cx}" y="${cy-23}" text-anchor="middle" font-size="16" font-weight="800" fill="${tea}">$</text>`;
+ const adjTxt=adj>0?`Under-absorbed $${f(adj)}`:adj<0?`Over-absorbed $${f(-adj)}`:'Fully absorbed';
+ const adjSub=adj>0?'add to cost of goods sold':adj<0?'deduct from cost of goods sold':'no adjustment';
+ s.innerHTML=`
+ ${box(10,40,190,150,tea,'Fixed production','overhead (actual)','$60,000',true)}${coins(105,182)}
+ ${arrow(200,92,410,92,k(ab),tea,`× ${r.prod.toLocaleString()} bottles`,345,70)}
+ <g transform="translate(250,92)"><circle r="36" fill="${lem}" stroke="${tea}" stroke-width="3"/><text y="-2" text-anchor="middle" font-size="20" font-weight="800" fill="${tea}">$3</text><text y="16" text-anchor="middle" font-size="11" fill="${tea}">per bottle</text></g>
+ <text x="280" y="152" text-anchor="middle" font-size="13" fill="${ink}">POAR: 60,000 ÷ 20,000</text>
+ ${box(410,40,200,100,'#f3e6d2','Production','this month',`$${f(ab)}`)}
+ ${box(410,170,200,90,'#f3e6d2','Opening inventory','5,000 × $3',`$${f(op)}`)}
+ ${arrow(610,90,700,170,k(ab),tea,'',0,0)}${arrow(610,215,700,215,k(op),tea,'',0,0)}
+ ${box(700,150,130,120,'#fffdf6','Available',`${(OPEN+r.prod).toLocaleString()} × $3`,`$${f(av)}`)}
+ ${arrow(830,190,860,95,k(cg),tea,'',0,0)}${r.close>0?arrow(830,235,860,325,k(cl),lem,'',0,0):''}
+ <g>${box(860,40,135,110,tea,'Cost of','goods sold',`$${f(cg)}`,true)}<text x="995" y="168" text-anchor="end" font-size="13" fill="${ink}">15,000 sold × $3</text></g>
+ <g>${box(860,270,135,110,lem,'Closing','inventory',`$${f(cl)}`)}<text x="995" y="398" text-anchor="end" font-size="13" fill="${ink}">${r.close.toLocaleString()} × $3, to next month</text></g>
+ <path d="M105 196 L105 330 L380 330" fill="none" stroke="${tea}" stroke-width="2" stroke-dasharray="6 5"/>
+ ${box(360,290,340,90,adj===0?'#f3e6d2':'#fff3b8',adjTxt,'$60,000 − absorbed $'+f(ab),adjSub)}
+ <text x="500" y="440" text-anchor="middle" font-size="17" font-weight="700" fill="${ink}">Charged in this month's absorption costing profit: $${f(cg)} ${adj>=0?'+':'−'} $${f(Math.abs(adj))} = $${f(cg+adj)}   |   Marginal costing: $60,000</text>`;
+ s.style.color=getComputedStyle(document.body).color};
+const wro=new ResizeObserver(draw);wro.observe($('wh'));
+$('prod').addEventListener('input',e=>render(+e.target.value));
+
+// task 2a table
+const levels=[10000,15000,20000,30000];
+$('obsb').innerHTML=levels.map((l,i)=>`<tr><td>${l.toLocaleString()}</td><td>${(OPEN+l-SALES).toLocaleString()}</td><td><input inputmode="numeric" id="om${i}" aria-label="Marginal profit at ${l}"></td><td><input inputmode="numeric" id="oa${i}" aria-label="Absorption profit at ${l}"></td></tr>`).join('');
+const num=v=>Number(String(v).replace(/[,\s$]/g,'').replace(/^\((.*)\)$/,'-$1').replace('−','-'));
+$('chk').addEventListener('click',()=>{let ok=0;levels.forEach((l,i)=>{const r=calc(l);[['om',r.npm],['oa',r.npa]].forEach(([k,v])=>{const el=$(k+i);const good=el.value!==''&&num(el.value)===v;el.classList.toggle('ok',good);el.classList.toggle('bad',!good);if(good)ok++})});
+ st.checked=ok;$('chkfb').textContent=ok===8?'All 8 correct. Look at the pattern in each column.':`${ok} of 8 correct. Red boxes: move the slider to that level and read the net profit again.`;$('chkfb').className='fb '+(ok===8?'ok':'bad')});
+// task 2b
+const mcq=(id,opts,ans,key,fbId,why)=>{$(id).innerHTML=opts.map((o,i)=>`<label class="opt"><input type="radio" name="${key}" value="${i}"> ${o}</label>`).join('');
+ $(id).addEventListener('change',e=>{const v=+e.target.value;st.quiz[key]=v===ans;if(key==='q2b')st.q2b=v===ans;$(fbId).textContent=(v===ans?'Correct. ':'Not yet. ')+why[v===ans?1:0];$(fbId).className='fb '+(v===ans?'ok':'bad');score()})};
+mcq('q2b',['$0','+$3,000','+$5,000','+$8,000'],1,'q2b','q2bfb',['Compare two rows of your table that are 1,000 bottles apart. The change equals 1,000 × the POAR.','1,000 more bottles in inventory carry 1,000 × $3 of fixed overhead into next month.']);
+
+// step 3
+const word={up:'rise',down:'fall',same:'not change'};
+const compare=()=>{if(!st.pred)return;const okm=st.pred.m==='same',oka=st.pred.a==='up';
+ $('cmp').innerHTML=`You predicted that marginal costing profit would <b>${word[st.pred.m]}</b> ${okm?'(correct)':'(it actually stays at $10,000)'} and absorption costing profit would <b>${word[st.pred.a]}</b> ${oka?'(correct)':'(it actually rises from $10,000 to $40,000)'}.`};
+$('copy').addEventListener('click',async()=>{const t=$('exp').value.trim();if(t.length<20){$('copyfb').textContent='Write at least one full sentence first.';$('copyfb').className='fb bad';return}
+ try{await navigator.clipboard.writeText(t);$('copyfb').textContent='Copied. Paste it on the class Padlet.';$('copyfb').className='fb ok'}catch(e){$('copyfb').textContent='Copy was blocked. Select the text and copy it yourself.';$('copyfb').className='fb bad'}});
+$('showm').addEventListener('click',()=>{const m=$('model');const open=m.style.display==='block';m.style.display=open?'none':'block';$('showm').textContent=open?'Check with the model answer':'Hide the model answer';$('copyfb').textContent=''});
+
+// step 4 quiz
+const Q=[
+ {q:'Next month Lantau produces only 12,000 bottles but still sells 15,000. Which method reports the higher net profit?',o:['Marginal costing','Absorption costing','Both report the same profit'],a:0,
+  w:['Inventory falls by 3,000 bottles, so $9,000 of fixed overhead from last month is released into cost of goods sold under absorption costing.','Inventory falls, so absorption costing releases fixed overhead carried from last month and its profit is lower ($1,000 vs $10,000).']},
+ {q:'The factory manager’s bonus is based on net profit under absorption costing. What might the manager be tempted to do?',o:['Cut the selling price','Produce more bottles than can be sold','Pay suppliers earlier'],a:1,
+  w:['Look again at Step 2: what made absorption profit rise while sales stayed the same?','Producing more than is sold raises absorption profit without any extra sales, which builds up costly, perishable stock.']},
+ {q:'At what production level did the two methods report the same profit, and why?',o:['20,000 bottles, because it equals budgeted output','15,000 bottles, because closing inventory equals opening inventory','30,000 bottles, because the overhead is over-absorbed'],a:1,
+  w:['Equal profits do not depend on the budget; check what happens to inventory at each level.','When inventory does not change, no fixed overhead is carried forward or released, so both methods charge the same fixed overhead.']}];
+$('quiz').innerHTML=Q.map((x,i)=>`<p><b>Q${i+1}.</b> ${x.q}</p><div id="qq${i}"></div><p class="fb" id="qf${i}"></p>`).join('');
+Q.forEach((x,i)=>mcq('qq'+i,x.o,x.a,'q'+i,'qf'+i,x.w));
+const score=()=>{const s=['q0','q1','q2'].filter(k=>st.quiz[k]).length;$('score').textContent=`Score: ${s} / 3`};
+$('copyall').addEventListener('click',async()=>{const s=['q0','q1','q2'].filter(k=>st.quiz[k]).length;
+ const t=`Prediction: marginal ${st.pred?word[st.pred.m]:'-'}, absorption ${st.pred?word[st.pred.a]:'-'}\nTable 2a: ${st.checked||0}/8 correct\nTask 2b: ${st.q2b?'correct':'not correct'}\nCheck quiz: ${s}/3\nExplanation: ${$('exp').value.trim()}\nTime used: ${$('timer').textContent}`;
+ try{await navigator.clipboard.writeText(t);$('allfb').textContent='Copied. Paste it where your teacher asks.';$('allfb').className='fb ok'}catch(e){$('allfb').textContent='Copy was blocked. Please tell your teacher your score.';$('allfb').className='fb bad'}});
+
+render(15000);
+}
+</script>
+</body>
+</html>
